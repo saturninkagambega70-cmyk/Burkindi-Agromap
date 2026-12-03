@@ -71,6 +71,3 @@ backend/uploads/
 # Android build artifacts
 /android/build/
 /android/.gradle/
-
-# CI workflows (à ajouter avec un token ayant le scope workflow)
-.github/workflows/
