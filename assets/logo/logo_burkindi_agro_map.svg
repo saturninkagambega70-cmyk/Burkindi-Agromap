@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+  <defs>
+    <linearGradient id="leafGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7CB342"/>
+      <stop offset="100%" stop-color="#33691E"/>
+    </linearGradient>
+    <linearGradient id="mapGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E8B23A"/>
+      <stop offset="100%" stop-color="#C98A1B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem -->
+  <circle cx="400" cy="330" r="210" fill="none" stroke="#33691E" stroke-width="14"/>
+  <circle cx="400" cy="330" r="190" fill="#F4F1E6"/>
+
+  <!-- Stylized Burkina Faso map silhouette -->
+  <path d="M 355.1,433.4 L 329.1,423.6 L 311.3,425.0 L 298.0,434.6 L 280.9,426.6 L 274.3,414.0 L 257.2,405.7 L 254.7,383.7 L 265.1,367.6 L 264.2,354.7 L 294.3,323.2 L 299.9,297.1 L 310.3,287.9 L 328.7,293.0 L 344.6,285.2 L 349.8,275.5 L 379.3,258.4 L 386.5,246.6 L 422.1,230.8 L 443.0,225.4 L 452.5,232.7 L 476.8,232.5 L 473.8,250.9 L 478.9,268.2 L 500.3,293.1 L 501.5,311.4 L 545.3,320.1 L 544.4,346.1 L 536.1,357.4 L 517.6,361.0 L 509.8,377.6 L 496.8,381.9 L 463.5,381.1 L 445.9,378.1 L 433.6,384.2 L 416.8,381.4 L 350.8,383.2 L 349.9,404.8 L 355.1,433.4 Z"
+        fill="url(#mapGrad)" stroke="#8D5A0B" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- Sprout -->
+  <path d="M 400,360 L 400,300" stroke="#33691E" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 400,338 C 368,336 346,314 344,282 C 378,282 400,302 400,338 Z" fill="url(#leafGrad)"/>
+  <path d="M 400,322 C 428,318 454,294 458,262 C 424,262 402,284 400,322 Z" fill="#558B2F"/>
+  <path d="M 400,302 C 400,282 412,264 430,252" fill="none" stroke="#33691E" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Wordmark -->
+  <text x="400" y="660" text-anchor="middle"
+        font-family="DejaVu Sans, Arial, Helvetica, sans-serif"
+        font-size="92" font-weight="bold" letter-spacing="2" fill="#1B3A13">BURKINDI</text>
+  <text x="400" y="750" text-anchor="middle"
+        font-family="DejaVu Sans, Arial, Helvetica, sans-serif"
+        font-size="72" font-weight="bold" letter-spacing="10" fill="#C98A1B">AGRO MAP</text>
+
+  <!-- Baseline -->
+  <rect x="250" y="792" width="300" height="6" rx="3" fill="#33691E"/>
+
+  <!-- Tagline -->
+  <text x="400" y="850" text-anchor="middle"
+        font-family="DejaVu Sans, Arial, Helvetica, sans-serif"
+        font-size="26" font-weight="normal" letter-spacing="4" fill="#5E6B55">OPPORTUNITÉS AGRICOLES · BURKINA FASO</text>
+</svg>

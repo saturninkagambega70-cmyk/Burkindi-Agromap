@@ -1,0 +1,17 @@
+## Configuration de signature pour la release
+## Copiez ce fichier vers key.properties et remplissez les valeurs
+
+## Chemin vers votre keystore (fichier .jks ou .keystore)
+storeFile=/chemin/vers/votre/keystore.jks
+
+## Mot de passe du keystore
+storePassword=VOTRE_MOT_DE_PASSE_KEYSTORE
+
+## Alias de la clé
+keyAlias=agromap
+
+## Mot de passe de la clé
+keyPassword=VOTRE_MOT_DE_PASSE_CLE
+
+## Pour générer un nouveau keystore, exécutez:
+## keytool -genkey -v -keystore ~/agromap-release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias agromap

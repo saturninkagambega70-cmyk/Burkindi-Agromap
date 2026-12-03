@@ -1,0 +1,6 @@
+node_modules/
+logs/
+agromap.db
+agromap.db-shm
+agromap.db-wal
+.env

@@ -1,0 +1,52 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'constants/colors.dart';
+import 'screens/welcome_screen.dart';
+import 'l10n/app_localizations.dart';
+import 'providers/locale_provider.dart';
+import 'services/api_service.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ApiService().init();
+  runApp(const ProviderScope(child: BurkindiAgroMapApp()));
+}
+
+class BurkindiAgroMapApp extends ConsumerWidget {
+  const BurkindiAgroMapApp({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locale = ref.watch(localeProvider);
+
+    return MaterialApp(
+      title: 'BURKINDI AGRO MAP',
+      debugShowCheckedModeBanner: false,
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.primaryDark,
+          primary: AppColors.primaryDark,
+          secondary: AppColors.accentOrange,
+        ),
+        useMaterial3: true,
+        fontFamily: 'Inter',
+        scaffoldBackgroundColor: AppColors.cream,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AppColors.white,
+          foregroundColor: AppColors.textPrimary,
+          elevation: 0,
+        ),
+      ),
+      home: const WelcomeScreen(),
+    );
+  }
+}

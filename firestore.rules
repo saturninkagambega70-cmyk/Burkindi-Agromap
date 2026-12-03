@@ -1,0 +1,99 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && 
+        (request.auth.token.email == 'admin@burkindiagro.bf' || 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true);
+    }
+
+    // Validate opportunity data
+    function isValidOpportunity() {
+      let data = request.resource.data;
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() < 200
+        && data.description is string
+        && data.description.size() < 5000
+        && data.type in ['emploi', 'formation', 'materiel', 'ferme', 'ong']
+        && (!('location' in data) || data.location is string)
+        && (!('salary' in data) || data.salary is string)
+        && (!('phoneNumber' in data) || data.phoneNumber is string)
+        && (!('whatsappNumber' in data) || data.whatsappNumber is string)
+        && (!('latitude' in data) || data.latitude is number)
+        && (!('longitude' in data) || data.longitude is number);
+    }
+
+    // Validate application data
+    function isValidApplication() {
+      let data = request.resource.data;
+      return data.userId is string
+        && data.userName is string
+        && data.userEmail is string
+        && data.opportunityId is string
+        && data.opportunityTitle is string
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.timestamp is timestamp;
+    }
+
+    // Validate user data
+    function isValidUser() {
+      let data = request.resource.data;
+      return data.name is string
+        && data.name.size() > 0
+        && data.name.size() < 100
+        && data.email is string
+        && data.email.matches('.*@.*[.].*')
+        && data.isAdmin is bool
+        && (!('phone' in data) || (data.phone is string && data.phone.size() < 20))
+        && (!('location' in data) || (data.location is string && data.location.size() < 200))
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.matches('https?://.*')));
+    }
+
+    // Opportunities: Anyone can read, only admin can write with validation
+    match /opportunities/{opportunity} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidOpportunity();
+      allow update: if isAdmin() && isValidOpportunity();
+      allow delete: if isAdmin();
+    }
+
+    // Applications: Users can read/write their own, admin can see all
+    match /applications/{application} {
+      allow create: if isSignedIn() && isValidApplication() && request.resource.data.userId == request.auth.uid;
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin();
+    }
+
+    // Users: Users can read/write their own profile, admin can read all
+    match /users/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && request.auth.uid == userId;
+      allow delete: if false; // Prevent deletion
+      
+      // Bookmarks subcollection
+      match /bookmarks/{opportunityId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+      }
+    }
+    
+    // Metadata/Stats: Read for all, write for admin
+    match /metadata/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Health check collection (for diagnostics)
+    match /health/{doc} {
+      allow read, write: if true;
+    }
+  }
+}

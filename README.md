@@ -1,0 +1,177 @@
+# BURKINDI AGRO MAP - Application Mobile
+
+Application mobile Flutter pour la plateforme d'opportunités agricoles au Burkina Faso.
+
+## 🌾 Description
+
+BURKINDI AGRO MAP connecte les jeunes ruraux burkinabè avec des opportunités agricoles à travers une interface mobile intuitive et moderne.
+
+## ✨ Fonctionnalités
+
+- **Authentification JWT** - Connexion sécurisée avec tokens et rôles (user/admin)
+- **Tableau de bord** - Statistiques en temps réel
+- **Carte des opportunités** - Visualisation géographique et filtres interactifs
+- **Détails d'annonces** - Informations complètes sur les opportunités
+- **Navigation fluide** - Bottom navigation et transitions animées
+- **Contact direct** - Appels téléphoniques et WhatsApp depuis l'app
+- **Admin dashboard** - Gestion des annonces, candidatures, paiements et formations
+- **Prix fixés par l'administrateur** - Emplois et formations gratuits, matériel payant
+- **Paiements** - Orange Money, Moov Money et carte bancaire (mode démo par défaut)
+- **Candidatures acceptées** - Notification envoyée à l'utilisateur dès qu'une candidature est acceptée
+- **Formations** - Parcours d'apprentissage complet : leçon + quiz, puis leçon suivante, certificat PDF
+
+## 🚀 Lancer l'application
+
+```bash
+# Installer les dépendances
+flutter pub get
+
+# Générer les adaptateurs Hive
+flutter packages pub run build_runner build
+
+# Lancer sur Linux
+flutter run -d linux
+
+# Lancer sur Android
+flutter run -d android
+
+# Lancer sur iOS (macOS uniquement)
+flutter run -d ios
+```
+
+## 🔧 Technologies
+
+- **Flutter** ^3.10.4 - Framework mobile cross-platform
+- **Backend**:
+  - Node.js / Express.js - API REST
+  - SQLite3 - Base de données relationnelle
+  - JWT (jsonwebtoken) - Authentification sécurisée
+  - bcryptjs - Hachage des mots de passe
+  - Winston - Logs serveur
+  - express-rate-limit - Rate limiting
+- **Supabase** - Configuration et variables d'environnement
+- **OpenStreetMap** (flutter_map) - Visualisation géographique
+- **SharedPreferences** - Stockage local des tokens et préférences
+
+## 📂 Structure
+
+```
+lib/
+├── main.dart              # Point d'entrée + initialisation API
+├── constants/             # Design system + configuration
+├── models/                # Modèles de données (Opportunity, User, Application, FAQ)
+├── data/                  # Données statiques (FAQ)
+├── services/              # Service API (HTTP client singleton)
+├── providers/             # Riverpod (auth, locale, opportunities)
+├── screens/               # 14 écrans de l'application
+├── widgets/               # Composants réutilisables (button, card, bottom nav)
+└── utils/                 # Rate limiter utilitaire
+
+backend/
+└── functions/             # Cloud Functions TypeScript
+    ├── index.ts          # Fonctions serverless
+    ├── package.json      # Dépendances npm
+    └── tsconfig.json     # Config TypeScript
+```
+
+## 🔐 Configuration
+
+1. Copier `.env.example` vers `.env` et configurer les variables:
+   ```
+   SUPABASE_URL=votre_url_supabase
+   SUPABASE_ANON_KEY=votre_clé_anonyme
+   JWT_SECRET=votre_secret_jwt
+   ```
+2. Installer les dépendances backend:
+   ```bash
+   cd backend
+   npm install
+   npm run seed   # Optionnel : crée uniquement le compte admin (aucune donnée fictive)
+   ```
+3. Lancer le serveur API:
+   ```bash
+   npm run dev    # Développement avec hot-reload
+   # ou
+   npm start      # Production
+   ```
+
+## 💰 Règles métier et paiements
+
+- **Emplois et formations** : toujours gratuits, aucun salaire ni prix n'est affiché. L'utilisateur postule (ou s'inscrit gratuitement à une formation).
+- **Matériel** : le prix en FCFA est fixé par l'administrateur, ainsi que le mode proposé (`achat`, `location` ou les deux). Le bouton « Postuler » est remplacé par « Payer », qui ouvre l'écran de paiement. Le montant envoyé par le client est ignoré : le serveur relit toujours le prix de la base.
+- **Fermes et projets ONG** : l'administrateur saisit un **objectif** affiché dans les détails de l'annonce.
+- **Moyens de paiement** : Orange Money, Moov Money et carte bancaire. Aucune donnée de carte n'est collectée par l'app (page hébergée par le PSP en mode live).
+
+### Mode démo (par défaut)
+
+`PAYMENT_MODE=demo` : les paiements sont simulés de bout en bout. Un reçu avec une référence est affiché et la transaction apparaît dans l'onglet « Paiements » du tableau de bord admin. Aucun débit réel n'est effectué.
+
+### Passage en mode live
+
+1. Mettre `PAYMENT_MODE=live` dans `.env`.
+2. Renseigner les variables `ORANGE_MONEY_*`, `MOOV_MONEY_*`, `CARD_*` et `PAYMENT_WEBHOOK_SECRET` (voir `.env.example`).
+3. Chaque API marchande reçoit `amount`, `currency: XOF`, `reference`, `phone`, `merchantId` et doit répondre `{ status, transactionId, checkoutUrl }`.
+4. Les callbacks sont envoyés en `POST /api/payments/webhook/:provider` avec l'en-tête `X-Payment-Signature` (HMAC-SHA256 du corps JSON avec `PAYMENT_WEBHOOK_SECRET`).
+
+> ⚠️ Les intégrations live nécessitent des identifiants marchands et les URLs officielles de vos opérateurs/PSP. Sans ces valeurs, le serveur répond `503 PROVIDER_NOT_CONFIGURED` plutôt que de simuler un paiement.
+
+## 🎓 Formations et certificats
+
+### Fonctionnement
+1. **L'administrateur** crée une formation via `POST /api/courses` (titre, description, catégorie) puis gère les leçons (`POST /api/courses/:id/lessons`) et les quiz (`POST /api/courses/lessons/:lessonId/quizzes`).
+2. L'**utilisateur** consulte le catalogue (`GET /api/courses`), choisit la formation qui correspond à son besoin et s'inscrit (`POST /api/enrollments`).
+3. La leçon 1 est suivie du quiz. Une fois validé, l'utilisateur passe à la leçon suivante (`POST /api/enrollments/:id/lessons/:lessonId/complete`). Les leçons sont débloquées dans l'ordre.
+4. À la fin, un **certificat** est généré (`pdfkit`) et téléchargeable en PDF (`GET /api/certificates/:id/pdf`).
+
+### Notifications
+- `PUT /api/applications/:id/status` envoie une notification à l'utilisateur (acceptée / refusée).
+- La fin de formation envoie une notification de certificat disponible.
+
+## 📱 Backend Déploiement
+
+Voir [backend/DEPLOYMENT.md](backend/DEPLOYMENT.md) pour déployer l'API avec Docker.
+
+## 🎨 Design System
+
+- **Couleurs** : Vert (#2D5016, #4A7C2C), Orange (#E67E22), Crème (#F5F1E8)
+- **Typographie** : Google Fonts (Inter/Roboto)
+- **Composants** : Material Design 3
+
+## 👨‍💼 Devenir Administrateur
+
+Voir [ADMIN_SETUP.md](ADMIN_SETUP.md) pour les instructions détaillées.
+
+## 📝 Sécurité
+
+- Règles Firestore avec validation de données
+- Authentication Firebase
+- Storage avec nettoyage automatique
+- Rate limiting sur API calls
+
+## 🔄 Mode Hors-Ligne (À venir)
+
+- Cache local avec SharedPreferences
+- Synchronisation automatique prévue
+
+## 📊 Monitoring
+
+- **Winston** : Logs backend structurés (fichiers error.log + combined.log)
+- **Morgan** : Logs HTTP
+
+---
+
+**Développé pour connecter les jeunes ruraux aux opportunités agricoles** 🌾
+
+**Version** : 1.0.0  
+**Support** : support@burkindiagro.bf
+
+## 📦 Démarrage rapide
+
+```bash
+# 1. Backend
+cd backend && npm install && npm run dev
+
+# 2. Flutter (dans un autre terminal)
+flutter pub get
+flutter run -d linux   # ou android, web, etc.
+```

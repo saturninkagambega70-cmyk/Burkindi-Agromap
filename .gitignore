@@ -1,0 +1,76 @@
+# Environment variables (contains secrets)
+.env
+.env.*
+!.env.example
+
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Local Mock Data
+users.json
+temp_users.json
+
+# Firebase (keeping google-services for collaboration if requested, but often ignored)
+# /android/app/google-services.json
+
+# Backend
+backend/node_modules/
+backend/logs/
+backend/agromap.db
+backend/agromap.db-shm
+backend/agromap.db-wal
+backend/.env
+backend/uploads/
+
+# Documents personnels (non inclus dans le dépôt)
+/documents/
+
+# Android build artifacts
+/android/build/
+/android/.gradle/
+
+# CI workflows (à ajouter avec un token ayant le scope workflow)
+.github/workflows/
