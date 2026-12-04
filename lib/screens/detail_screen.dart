@@ -20,6 +20,8 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   bool _isBookmarked = false;
+  int _quantity = 1;
+  int _currentImageIndex = 0;
 
   @override
   void initState() {
@@ -99,7 +101,12 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
-  void _openPayment(Opportunity opp, String mode, AppLocalizations l10n) {
+  void _openPayment(
+    Opportunity opp,
+    String mode,
+    AppLocalizations l10n, {
+    int quantity = 1,
+  }) {
     final user = ApiService().currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -113,10 +120,19 @@ class _DetailScreenState extends State<DetailScreen> {
     Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => PaymentScreen(opportunity: opp, initialMode: mode),
+        builder: (_) => PaymentScreen(
+          opportunity: opp,
+          initialMode: mode,
+          initialQuantity: quantity,
+        ),
       ),
     );
   }
+
+  String _formatAmount(double amount) => '${amount.toStringAsFixed(0)} FCFA';
+
+  double get _totalPrice =>
+      (widget.opportunity.price ?? 0) * _quantity;
 
   Future<void> _loadBookmarkStatus() async {
     final userId = ApiService().currentUser?.id;
@@ -247,6 +263,18 @@ class _DetailScreenState extends State<DetailScreen> {
                             ? '${opp.formattedPrice} · ${l10n.both}'
                             : '${opp.formattedPrice} · ${opp.canBuy ? l10n.buy : l10n.rent}',
                       ),
+                    if (opp.isPayable)
+                      _InfoRow(
+                        icon: Icons.inventory_2,
+                        label: l10n.availableStock,
+                        value: '${opp.availableQuantity}',
+                      ),
+                    if (opp.type == OpportunityType.marche && !opp.isPayable)
+                      _InfoRow(
+                        icon: Icons.payments,
+                        label: l10n.price,
+                        value: l10n.priceUnavailable,
+                      ),
                     if (opp.type == OpportunityType.formation)
                       _InfoRow(
                         icon: Icons.card_giftcard,
@@ -350,6 +378,59 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                       child: Text(opp.description, style: AppTextStyles.body),
                     ),
+                    if (opp.isPayable) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.quantity,
+                                    style: AppTextStyles.bodyBold,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${l10n.stock}: ${opp.availableQuantity}',
+                                    style: AppTextStyles.caption,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: _quantity > 1
+                                  ? () => setState(() => _quantity--)
+                                  : null,
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                            Text(
+                              '$_quantity',
+                              style: AppTextStyles.h3,
+                            ),
+                            IconButton(
+                              onPressed: _quantity < opp.availableQuantity
+                                  ? () => setState(() => _quantity++)
+                                  : null,
+                              icon: const Icon(Icons.add_circle_outline),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     if (opp.requirements.isNotEmpty) ...[
                       Text(l10n.requirements, style: AppTextStyles.h3),
@@ -412,28 +493,63 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                       const SizedBox(height: 24),
                     ],
-                    if (opp.imageUrl != null && opp.imageUrl!.isNotEmpty) ...[
+                    if (opp.allImageUrls.isNotEmpty) ...[
                       Text(l10n.illustrativeImage, style: AppTextStyles.h3),
                       const SizedBox(height: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: CachedNetworkImage(
-                          imageUrl: ApiService().absoluteUrl(opp.imageUrl!),
-                          height: 200,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(
-                            height: 200,
-                            color: AppColors.grayLight,
-                            child: const Center(child: CircularProgressIndicator()),
-                          ),
-                          errorWidget: (context, url, error) => Container(
-                            height: 200,
-                            color: AppColors.grayLight,
-                            child: const Icon(Icons.broken_image, size: 50),
-                          ),
+                      SizedBox(
+                        height: 220,
+                        child: PageView.builder(
+                          itemCount: opp.allImageUrls.length,
+                          onPageChanged: (index) {
+                            setState(() => _currentImageIndex = index);
+                          },
+                          itemBuilder: (context, index) {
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: CachedNetworkImage(
+                                imageUrl: ApiService().absoluteUrl(
+                                  opp.allImageUrls[index],
+                                ),
+                                height: 220,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                placeholder: (context, url) => Container(
+                                  height: 220,
+                                  color: AppColors.grayLight,
+                                  child: const Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                ),
+                                errorWidget: (context, url, error) => Container(
+                                  height: 220,
+                                  color: AppColors.grayLight,
+                                  child: const Icon(Icons.broken_image, size: 50),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
+                      if (opp.allImageUrls.length > 1) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(
+                            opp.allImageUrls.length,
+                            (index) => Container(
+                              width: 8,
+                              height: 8,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: index == _currentImageIndex
+                                    ? AppColors.primaryLight
+                                    : AppColors.grayLight,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                     ],
                     if ((opp.type != OpportunityType.emploi &&
@@ -473,27 +589,59 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ],
               ),
-              child: opp.isPayable
+              child: opp.type == OpportunityType.marche && !opp.isPayable
+                ? CustomButton(
+                    text: l10n.priceUnavailable,
+                    type: ButtonType.primary,
+                    isFullWidth: true,
+                    icon: Icons.hourglass_empty,
+                    onPressed: null,
+                  )
+                : opp.isPayable
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (opp.canBuy)
+                      if (opp.isOutOfStock)
                         CustomButton(
-                          text: '${l10n.buy} · ${opp.formattedPrice}',
+                          text: l10n.outOfStock,
                           type: ButtonType.primary,
                           isFullWidth: true,
-                          icon: Icons.shopping_cart,
-                          onPressed: () => _openPayment(opp, 'achat', l10n),
-                        ),
-                      if (opp.canBuy && opp.canRent) const SizedBox(height: 8),
-                      if (opp.canRent)
-                        CustomButton(
-                          text: '${l10n.rent} · ${opp.formattedPrice}',
-                          type: opp.canBuy ? ButtonType.secondary : ButtonType.primary,
-                          isFullWidth: true,
-                          icon: Icons.calendar_month,
-                          onPressed: () => _openPayment(opp, 'location', l10n),
-                        ),
+                          icon: Icons.remove_shopping_cart,
+                          onPressed: null,
+                        )
+                      else ...[
+                        if (opp.canBuy)
+                          CustomButton(
+                            text:
+                                '${l10n.buy} · ${_formatAmount(_totalPrice)}${_quantity > 1 ? ' ($_quantity)' : ''}',
+                            type: ButtonType.primary,
+                            isFullWidth: true,
+                            icon: Icons.shopping_cart,
+                            onPressed: () => _openPayment(
+                              opp,
+                              'achat',
+                              l10n,
+                              quantity: _quantity,
+                            ),
+                          ),
+                        if (opp.canBuy && opp.canRent) const SizedBox(height: 8),
+                        if (opp.canRent)
+                          CustomButton(
+                            text:
+                                '${l10n.rent} · ${_formatAmount(_totalPrice)}',
+                            type: opp.canBuy
+                                ? ButtonType.secondary
+                                : ButtonType.primary,
+                            isFullWidth: true,
+                            icon: Icons.calendar_month,
+                            onPressed: () => _openPayment(
+                              opp,
+                              'location',
+                              l10n,
+                              quantity: _quantity,
+                            ),
+                          ),
+                      ],
                     ],
                   )
               : _buildApplicationAction(opp, l10n),

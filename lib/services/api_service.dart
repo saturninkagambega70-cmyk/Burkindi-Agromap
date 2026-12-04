@@ -9,6 +9,7 @@ import '../models/application.dart';
 import '../models/payment.dart';
 import '../models/course.dart';
 import '../models/notification.dart';
+import '../models/paid_formation.dart';
 
 class ApiService extends ChangeNotifier {
   static const String _baseUrl = String.fromEnvironment(
@@ -189,6 +190,7 @@ class ApiService extends ChangeNotifier {
         'organization': opp.organization,
         'type': opp.type.name,
         'price': opp.price,
+        'quantity': opp.quantity,
         'materialMode': opp.materialMode,
         'objective': opp.objective,
         'requirements': opp.requirements,
@@ -197,6 +199,7 @@ class ApiService extends ChangeNotifier {
         'latitude': opp.latitude,
         'longitude': opp.longitude,
         'imageUrl': opp.imageUrl,
+        'imageUrls': opp.imageUrls,
         'videoUrl': opp.videoUrl,
         'pdfUrl': opp.pdfUrl,
         'pptUrl': opp.pptUrl,
@@ -360,6 +363,7 @@ class ApiService extends ChangeNotifier {
     required PaymentMethod method,
     required String mode,
     String? phone,
+    int quantity = 1,
   }) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/payments'),
@@ -369,6 +373,7 @@ class ApiService extends ChangeNotifier {
         'method': method.apiValue,
         'mode': mode,
         'phone': phone,
+        'quantity': quantity,
       }),
     );
 
@@ -748,7 +753,7 @@ class ApiService extends ChangeNotifier {
       'emploi': 0,
       'formation': 0,
       'materiel': 0,
-      'ferme': 0,
+      'marche': 0,
       'ong': 0,
     };
     for (final opp in opportunities) {
@@ -789,6 +794,196 @@ class ApiService extends ChangeNotifier {
       return absoluteUrl(data['url']?.toString() ?? '');
     }
     throw Exception('Upload échoué: ${response.statusCode} ${response.body}');
+  }
+
+  /// Uploads a paid PDF/video to the private folder. The returned URL must be
+  /// stored as-is; the backend signs it when the user has purchased access.
+  Future<String> uploadPrivateFile(Uint8List bytes, String filename) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$_baseUrl/uploads/private'),
+    );
+    if (_token != null) {
+      request.headers['Authorization'] = 'Bearer $_token';
+    }
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode == 201) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return data['url']?.toString() ?? '';
+    }
+    throw Exception('Upload échoué: ${response.statusCode} ${response.body}');
+  }
+
+  // Premium formations (PDF / video)
+  Future<List<PaidFormation>> getPaidFormations() async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/formations'),
+      headers: _headers,
+    );
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as List<dynamic>;
+      return data
+          .map((e) => PaidFormation.fromMap(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    }
+    throw Exception('Failed to load premium formations');
+  }
+
+  Future<PaidFormation> getPaidFormationDetail(String id) async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/formations/$id'),
+      headers: _headers,
+    );
+    if (response.statusCode == 200) {
+      return PaidFormation.fromMap(
+        Map<String, dynamic>.from(jsonDecode(response.body) as Map),
+      );
+    }
+    final err = jsonDecode(response.body) as Map<String, dynamic>;
+    throw Exception(err['error'] ?? 'Failed to load formation');
+  }
+
+  Future<FormationPurchase> purchaseFormation(
+    PaidFormation formation, {
+    required String accessType,
+    required PaymentMethod method,
+    String? phone,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/formations/${formation.id}/purchase'),
+      headers: _headers,
+      body: jsonEncode({
+        'accessType': accessType,
+        'method': method.apiValue,
+        'phone': phone,
+      }),
+    );
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode == 201) {
+      notifyDataChanged();
+      return FormationPurchase.fromMap(
+        Map<String, dynamic>.from(data['purchase'] as Map),
+      );
+    }
+    throw Exception(data['error'] ?? 'Payment failed');
+  }
+
+  Future<List<FormationPurchase>> getMyFormationPurchases() async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/formations/my/purchases'),
+      headers: _headers,
+    );
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as List<dynamic>;
+      return data
+          .map((e) => FormationPurchase.fromMap(
+                Map<String, dynamic>.from(e as Map),
+              ))
+          .toList();
+    }
+    throw Exception('Failed to load formation purchases');
+  }
+
+  Future<PaidFormation> createPaidFormation(Map<String, dynamic> data) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/formations'),
+      headers: _headers,
+      body: jsonEncode(data),
+    );
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode == 201) {
+      notifyDataChanged();
+      return PaidFormation.fromMap(
+        Map<String, dynamic>.from(decoded['formation'] as Map),
+      );
+    }
+    throw Exception(decoded['error'] ?? 'Create failed');
+  }
+
+  Future<PaidFormation> updatePaidFormation(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await http.put(
+      Uri.parse('$_baseUrl/formations/$id'),
+      headers: _headers,
+      body: jsonEncode(data),
+    );
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode == 200) {
+      notifyDataChanged();
+      return PaidFormation.fromMap(
+        Map<String, dynamic>.from(decoded['formation'] as Map),
+      );
+    }
+    throw Exception(decoded['error'] ?? 'Update failed');
+  }
+
+  Future<void> deletePaidFormation(String id) async {
+    final response = await http.delete(
+      Uri.parse('$_baseUrl/formations/$id'),
+      headers: _headers,
+    );
+    if (response.statusCode != 200) {
+      final err = jsonDecode(response.body) as Map<String, dynamic>;
+      throw Exception(err['error'] ?? 'Delete failed');
+    }
+    notifyDataChanged();
+  }
+
+  Future<FormationVideo> addFormationVideo(
+    String formationId,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/formations/$formationId/videos'),
+      headers: _headers,
+      body: jsonEncode(data),
+    );
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode == 201) {
+      notifyDataChanged();
+      return FormationVideo.fromMap(
+        Map<String, dynamic>.from(decoded['video'] as Map),
+      );
+    }
+    throw Exception(decoded['error'] ?? 'Create failed');
+  }
+
+  Future<void> updateFormationVideo(
+    String formationId,
+    String videoId,
+    Map<String, dynamic> data,
+  ) async {
+    final response = await http.put(
+      Uri.parse('$_baseUrl/formations/$formationId/videos/$videoId'),
+      headers: _headers,
+      body: jsonEncode(data),
+    );
+    if (response.statusCode != 200) {
+      final err = jsonDecode(response.body) as Map<String, dynamic>;
+      throw Exception(err['error'] ?? 'Update failed');
+    }
+    notifyDataChanged();
+  }
+
+  Future<void> deleteFormationVideo(
+    String formationId,
+    String videoId,
+  ) async {
+    final response = await http.delete(
+      Uri.parse('$_baseUrl/formations/$formationId/videos/$videoId'),
+      headers: _headers,
+    );
+    if (response.statusCode != 200) {
+      final err = jsonDecode(response.body) as Map<String, dynamic>;
+      throw Exception(err['error'] ?? 'Delete failed');
+    }
+    notifyDataChanged();
   }
 
   Future<Map<String, dynamic>> aiChat(List<Map<String, String>> messages) async {

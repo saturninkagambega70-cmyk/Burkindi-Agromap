@@ -13,8 +13,14 @@ import '../widgets/custom_button.dart';
 class PaymentScreen extends StatefulWidget {
   final Opportunity opportunity;
   final String? initialMode;
+  final int initialQuantity;
 
-  const PaymentScreen({super.key, required this.opportunity, this.initialMode});
+  const PaymentScreen({
+    super.key,
+    required this.opportunity,
+    this.initialMode,
+    this.initialQuantity = 1,
+  });
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -23,6 +29,7 @@ class PaymentScreen extends StatefulWidget {
 class _PaymentScreenState extends State<PaymentScreen> {
   PaymentMethod _method = PaymentMethod.orangeMoney;
   late String _mode;
+  late int _quantity;
   bool _isDemo = true;
   bool _isLoading = false;
 
@@ -32,6 +39,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
   void initState() {
     super.initState();
     _mode = widget.initialMode ?? widget.opportunity.defaultMaterialMode;
+    _quantity = widget.initialQuantity.clamp(
+      1,
+      widget.opportunity.availableQuantity <= 0
+          ? 1
+          : widget.opportunity.availableQuantity,
+    );
     final phone = ApiService().currentUser?.phone;
     if (phone != null && phone.isNotEmpty) {
       _phoneController.text = phone;
@@ -66,6 +79,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         method: _method,
         mode: _mode,
         phone: _phoneController.text.trim(),
+        quantity: _quantity,
       );
       if (!mounted) return;
       await _showReceipt(payment, l10n);
@@ -87,6 +101,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  String _formatAmount(double amount) => '${amount.toStringAsFixed(0)} FCFA';
+
+  double get _totalAmount =>
+      (widget.opportunity.price ?? 0) * _quantity;
+
   Future<void> _showReceipt(Payment payment, AppLocalizations l10n) async {
     await showDialog<void>(
       context: context,
@@ -105,6 +124,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             children: [
               _receiptRow(l10n.paymentReference, payment.reference),
               _receiptRow(l10n.amount, payment.formattedAmount),
+              if (payment.quantity > 1)
+                _receiptRow(l10n.quantity, '${payment.quantity}'),
               _receiptRow(l10n.paymentMethod, payment.method.displayName),
               _receiptRow(l10n.paymentStatus, payment.status.displayName),
               if (_isDemo) ...[
@@ -244,7 +265,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ],
             const SizedBox(height: 24),
             CustomButton(
-              text: '${l10n.pay} ${opp.formattedPrice ?? ''}',
+              text: '${l10n.pay} ${_formatAmount(_totalAmount)}',
               icon: Icons.payment,
               type: ButtonType.primary,
               isFullWidth: true,
@@ -297,6 +318,41 @@ class _PaymentScreenState extends State<PaymentScreen> {
               Text(
                 opp.formattedPrice ?? '',
                 style: AppTextStyles.h3.copyWith(color: AppColors.success),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(l10n.quantity, style: AppTextStyles.caption),
+              Row(
+                children: [
+                  IconButton(
+                    onPressed: _quantity > 1
+                        ? () => setState(() => _quantity--)
+                        : null,
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                  Text('$_quantity', style: AppTextStyles.h3),
+                  IconButton(
+                    onPressed: _quantity < opp.availableQuantity
+                        ? () => setState(() => _quantity++)
+                        : null,
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(l10n.total, style: AppTextStyles.bodyBold),
+              Text(
+                _formatAmount(_totalAmount),
+                style: AppTextStyles.h2.copyWith(color: AppColors.success),
               ),
             ],
           ),

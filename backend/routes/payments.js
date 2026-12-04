@@ -24,38 +24,76 @@ function handleError(res, error) {
   });
 }
 
-// POST /api/payments - pay for equipment (achat or location)
+/**
+ * Marks a payment as completed and decrements the stock exactly once.
+ * The `claimPaymentStock` update is atomic, so duplicate provider webhooks
+ * cannot decrement the same order twice.
+ */
+async function finalizeCompletedPayment(paymentId, providerReference) {
+  const payment = await queries.getPaymentById(paymentId);
+  if (!payment) return null;
+
+  await queries.updatePaymentStatus('completed', providerReference, paymentId);
+  if (!payment.stock_decremented) {
+    const claimed = await queries.claimPaymentStock(paymentId);
+    if (claimed.changes > 0) {
+      await queries.decrementOpportunityQuantity(
+        payment.opportunity_id,
+        payment.quantity || 1,
+      );
+    }
+  }
+  return queries.getPaymentById(paymentId);
+}
+
+// POST /api/payments - pay for a market product or equipment
 router.post('/', authenticateToken, async (req, res) => {
   try {
     const { opportunityId, phone, mode } = req.body;
     const method = normalizeMethod(req.body.method);
+    const requestedQuantity = req.body.quantity == null ? 1 : Number(req.body.quantity);
 
     if (!opportunityId) {
       return res.status(400).json({ error: 'Valid opportunity and payment method are required' });
+    }
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
+      return res.status(400).json({ error: 'Quantity must be a positive integer' });
     }
 
     const opportunity = await queries.getOpportunityById(opportunityId);
     if (!opportunity) {
       return res.status(404).json({ error: 'Opportunity not found' });
     }
-    if (opportunity.type !== 'materiel') {
-      return res.status(400).json({ error: 'Only equipment can be bought or rented. Jobs and trainings are free.' });
+    if (!['materiel', 'marche'].includes(opportunity.type)) {
+      return res.status(400).json({ error: 'Only market products and equipment can be purchased. Jobs and trainings are free.' });
+    }
+
+    const availableQuantity = Number(opportunity.quantity ?? 1);
+    if (availableQuantity <= 0) {
+      return res.status(400).json({ error: 'This item is out of stock' });
+    }
+    if (requestedQuantity > availableQuantity) {
+      return res.status(400).json({ error: `Only ${availableQuantity} item(s) available` });
     }
 
     // The amount always comes from the administrator-fixed price in the DB,
     // never from the client payload.
-    const amount = Number(opportunity.price);
-    if (!(amount > 0)) {
-      return res.status(400).json({ error: 'No administrator-fixed price is set for this equipment' });
+    const unitPrice = Number(opportunity.price);
+    if (!(unitPrice > 0)) {
+      return res.status(400).json({ error: 'No administrator-fixed price is set for this item' });
     }
+    const amount = unitPrice * requestedQuantity;
 
-    const allowedMode = opportunity.material_mode || 'both';
-    const selectedMode = mode || (allowedMode === 'both' ? 'location' : allowedMode);
-    if (!['achat', 'location'].includes(selectedMode)) {
-      return res.status(400).json({ error: 'Invalid payment mode' });
-    }
-    if (allowedMode !== 'both' && selectedMode !== allowedMode) {
-      return res.status(400).json({ error: `This equipment is only available for ${allowedMode}` });
+    let selectedMode = 'achat';
+    if (opportunity.type === 'materiel') {
+      const allowedMode = opportunity.material_mode || 'both';
+      selectedMode = mode || (allowedMode === 'both' ? 'location' : allowedMode);
+      if (!['achat', 'location'].includes(selectedMode)) {
+        return res.status(400).json({ error: 'Invalid payment mode' });
+      }
+      if (allowedMode !== 'both' && selectedMode !== allowedMode) {
+        return res.status(400).json({ error: `This equipment is only available for ${allowedMode}` });
+      }
     }
 
     const user = await queries.getUserById(req.user.id);
@@ -75,6 +113,7 @@ router.post('/', authenticateToken, async (req, res) => {
       opportunity_id: opportunity.id,
       opportunity_title: opportunity.title,
       amount,
+      quantity: requestedQuantity,
       method,
       mode: selectedMode,
       status: result.status,
@@ -84,7 +123,11 @@ router.post('/', authenticateToken, async (req, res) => {
       phone: payerPhone || null,
     });
 
-    const payment = await queries.getPaymentById(id);
+    let payment = await queries.getPaymentById(id);
+    if (result.status === 'completed') {
+      payment = await finalizeCompletedPayment(id, result.providerReference);
+    }
+
     return res.status(201).json({
       payment,
       message: result.message,
@@ -106,12 +149,31 @@ router.post('/webhook/:provider', async (req, res) => {
     const payment = req.body.reference
       ? await queries.getPaymentByReference(req.body.reference)
       : null;
-    if (!payment) {
-      return res.status(404).json({ error: 'Payment reference not found' });
+    if (payment) {
+      if (result.status === 'completed') {
+        await finalizeCompletedPayment(payment.id, result.providerReference);
+      } else {
+        await queries.updatePaymentStatus(result.status, result.providerReference, payment.id);
+      }
+      return res.json({ received: true, status: result.status });
     }
 
-    await queries.updatePaymentStatus(result.status, result.providerReference, payment.id);
-    return res.json({ received: true, status: result.status });
+    const purchase = req.body.reference
+      ? await queries.getFormationPurchaseByReference(req.body.reference)
+      : null;
+    if (!purchase) {
+      return res.status(404).json({ error: 'Payment reference not found' });
+    }
+    await queries.updateFormationPurchaseStatus(
+      result.status,
+      result.providerReference,
+      purchase.id,
+    );
+    return res.json({
+      received: true,
+      status: result.status,
+      accessGranted: result.status === 'completed',
+    });
   } catch (error) {
     return handleError(res, error);
   }
@@ -149,13 +211,28 @@ router.post('/:id/confirm', authenticateToken, async (req, res) => {
 
     const payment = await queries.getPaymentById(req.params.id);
     if (!payment) {
-      return res.status(404).json({ error: 'Payment not found' });
+      const purchase = await queries.getFormationPurchaseById(req.params.id);
+      if (!purchase) {
+        return res.status(404).json({ error: 'Payment not found' });
+      }
+      if (purchase.user_id !== req.user.id && !req.user.isAdmin) {
+        return res.status(403).json({ error: 'Not allowed to confirm this payment' });
+      }
+      await queries.updateFormationPurchaseStatus(
+        'completed',
+        purchase.provider_reference,
+        purchase.id,
+      );
+      return res.json({
+        purchase: await queries.getFormationPurchaseById(purchase.id),
+        accessGranted: true,
+      });
     }
     if (payment.user_id !== req.user.id && !req.user.isAdmin) {
       return res.status(403).json({ error: 'Not allowed to confirm this payment' });
     }
 
-    await queries.updatePaymentStatus('completed', payment.provider_reference, payment.id);
+    await finalizeCompletedPayment(payment.id, payment.provider_reference);
     return res.json({ payment: await queries.getPaymentById(payment.id) });
   } catch (error) {
     return handleError(res, error);

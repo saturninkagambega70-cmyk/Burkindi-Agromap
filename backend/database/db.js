@@ -60,17 +60,19 @@ async function initDB() {
         description TEXT NOT NULL,
         location TEXT NOT NULL,
         organization TEXT NOT NULL,
-        type TEXT NOT NULL CHECK(type IN ('emploi', 'formation', 'materiel', 'ferme', 'ong')),
+        type TEXT NOT NULL CHECK(type IN ('emploi', 'formation', 'materiel', 'marche', 'ong')),
         salary TEXT,
         price REAL,
         material_mode TEXT DEFAULT 'both',
         objective TEXT,
+        quantity INTEGER DEFAULT 1,
         requirements TEXT,
         skills TEXT,
         icon TEXT DEFAULT '💼',
         latitude REAL,
         longitude REAL,
         image_url TEXT,
+        image_urls TEXT,
         video_url TEXT,
         pdf_url TEXT,
         ppt_url TEXT,
@@ -108,13 +110,15 @@ async function initDB() {
         opportunity_id TEXT NOT NULL REFERENCES opportunities(id),
         opportunity_title TEXT NOT NULL,
         amount REAL NOT NULL,
-        method TEXT NOT NULL CHECK(method IN ('orange_money', 'moov_money', 'card')),
+        quantity INTEGER NOT NULL DEFAULT 1,
+        method TEXT NOT NULL CHECK(method IN ('orange_money', 'moov_money', 'wave', 'card')),
         mode TEXT,
         status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'processing', 'completed', 'failed')),
         reference TEXT NOT NULL UNIQUE,
         provider_reference TEXT,
         checkout_url TEXT,
         phone TEXT,
+        stock_decremented INTEGER NOT NULL DEFAULT 0,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
@@ -198,6 +202,50 @@ async function initDB() {
         issued_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
 
+      -- Formations premium : contenu PDF ou vidéo vendu séparément des cours.
+      CREATE TABLE IF NOT EXISTS paid_formations (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        cover_image_url TEXT,
+        format TEXT NOT NULL CHECK(format IN ('pdf', 'video')),
+        pdf_summary TEXT,
+        pdf_url TEXT,
+        pdf_price REAL,
+        video_price REAL,
+        created_by TEXT REFERENCES users(id),
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS paid_formation_videos (
+        id TEXT PRIMARY KEY,
+        formation_id TEXT NOT NULL REFERENCES paid_formations(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        description TEXT,
+        video_url TEXT NOT NULL,
+        order_index INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS formation_purchases (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        user_name TEXT NOT NULL,
+        formation_id TEXT NOT NULL REFERENCES paid_formations(id) ON DELETE CASCADE,
+        formation_title TEXT NOT NULL,
+        access_type TEXT NOT NULL CHECK(access_type IN ('pdf', 'video')),
+        amount REAL NOT NULL,
+        method TEXT NOT NULL CHECK(method IN ('orange_money', 'moov_money', 'wave', 'card')),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'processing', 'completed', 'failed')),
+        reference TEXT NOT NULL UNIQUE,
+        provider_reference TEXT,
+        checkout_url TEXT,
+        phone TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
       CREATE INDEX IF NOT EXISTS idx_opportunities_type ON opportunities(type);
       CREATE INDEX IF NOT EXISTS idx_opportunities_location ON opportunities(location);
       CREATE INDEX IF NOT EXISTS idx_applications_user_id ON applications(user_id);
@@ -205,6 +253,10 @@ async function initDB() {
       CREATE INDEX IF NOT EXISTS idx_bookmarks_user_id ON bookmarks(user_id);
       CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
       CREATE INDEX IF NOT EXISTS idx_payments_opportunity_id ON payments(opportunity_id);
+      CREATE INDEX IF NOT EXISTS idx_paid_formations_format ON paid_formations(format);
+      CREATE INDEX IF NOT EXISTS idx_paid_formation_videos_formation ON paid_formation_videos(formation_id);
+      CREATE INDEX IF NOT EXISTS idx_formation_purchases_user ON formation_purchases(user_id);
+      CREATE INDEX IF NOT EXISTS idx_formation_purchases_formation ON formation_purchases(formation_id);
       CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
       CREATE INDEX IF NOT EXISTS idx_lessons_course ON lessons(course_id, order_index);
       CREATE INDEX IF NOT EXISTS idx_quizzes_lesson ON quizzes(lesson_id, order_index);
@@ -223,6 +275,15 @@ async function initDB() {
   await ensureColumn('opportunities', 'material_mode', "TEXT DEFAULT 'both'");
   await ensureColumn('opportunities', 'objective', 'TEXT');
   await ensureColumn('opportunities', 'google_form_url', 'TEXT');
+  await ensureColumn('opportunities', 'quantity', 'INTEGER DEFAULT 1');
+  await ensureColumn('opportunities', 'image_urls', 'TEXT');
+  await ensureColumn('payments', 'quantity', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('payments', 'stock_decremented', 'INTEGER NOT NULL DEFAULT 0');
+
+  // The first schema used CHECK(type IN (..., 'ferme', ...)) and did not
+  // accept Wave payments. SQLite cannot alter a CHECK constraint, so rebuild
+  // those two tables once when an old database is detected.
+  await migrateLegacyTables();
 
   console.log('✅ Database initialized');
 }
@@ -232,6 +293,114 @@ async function ensureColumn(table, column, definition) {
   if (!columns.some((c) => c.name === column)) {
     await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
+}
+
+async function migrateLegacyTables() {
+  const oppRow = await get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'opportunities'");
+  const payRow = await get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payments'");
+  const rebuildOpp = !!oppRow && oppRow.sql.includes("'ferme'");
+  const rebuildPay = !!payRow && !payRow.sql.includes("'wave'");
+
+  if (!rebuildOpp && !rebuildPay) return;
+
+  await run('PRAGMA foreign_keys = OFF');
+  try {
+    if (rebuildOpp) {
+      await run(`
+        CREATE TABLE opportunities_migrated (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          description TEXT NOT NULL,
+          location TEXT NOT NULL,
+          organization TEXT NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('emploi', 'formation', 'materiel', 'marche', 'ong')),
+          salary TEXT,
+          price REAL,
+          material_mode TEXT DEFAULT 'both',
+          objective TEXT,
+          quantity INTEGER DEFAULT 1,
+          requirements TEXT,
+          skills TEXT,
+          icon TEXT DEFAULT '💼',
+          latitude REAL,
+          longitude REAL,
+          image_url TEXT,
+          image_urls TEXT,
+          video_url TEXT,
+          pdf_url TEXT,
+          ppt_url TEXT,
+          google_form_url TEXT,
+          phone_number TEXT,
+          whatsapp_number TEXT,
+          created_by TEXT REFERENCES users(id),
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await run(`
+        INSERT INTO opportunities_migrated (
+          id, title, description, location, organization, type, salary, price,
+          material_mode, objective, quantity, requirements, skills, icon, latitude,
+          longitude, image_url, image_urls, video_url, pdf_url, ppt_url,
+          google_form_url, phone_number, whatsapp_number, created_by, created_at, updated_at
+        )
+        SELECT id, title, description, location, organization,
+          CASE WHEN type = 'ferme' THEN 'marche' ELSE type END,
+          salary, price, material_mode, objective, COALESCE(quantity, 1),
+          requirements, skills, icon, latitude, longitude, image_url, image_urls,
+          video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number,
+          created_by, created_at, updated_at
+        FROM opportunities
+      `);
+      await run('DROP TABLE opportunities');
+      await run('ALTER TABLE opportunities_migrated RENAME TO opportunities');
+      await run('CREATE INDEX IF NOT EXISTS idx_opportunities_type ON opportunities(type)');
+      await run('CREATE INDEX IF NOT EXISTS idx_opportunities_location ON opportunities(location)');
+    }
+
+    if (rebuildPay) {
+      await run(`
+        CREATE TABLE payments_migrated (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id),
+          user_name TEXT NOT NULL,
+          opportunity_id TEXT NOT NULL REFERENCES opportunities(id),
+          opportunity_title TEXT NOT NULL,
+          amount REAL NOT NULL,
+          quantity INTEGER NOT NULL DEFAULT 1,
+          method TEXT NOT NULL CHECK(method IN ('orange_money', 'moov_money', 'wave', 'card')),
+          mode TEXT,
+          status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'processing', 'completed', 'failed')),
+          reference TEXT NOT NULL UNIQUE,
+          provider_reference TEXT,
+          checkout_url TEXT,
+          phone TEXT,
+          stock_decremented INTEGER NOT NULL DEFAULT 0,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+      await run(`
+        INSERT INTO payments_migrated (
+          id, user_id, user_name, opportunity_id, opportunity_title, amount,
+          quantity, method, mode, status, reference, provider_reference,
+          checkout_url, phone, stock_decremented, created_at, updated_at
+        )
+        SELECT id, user_id, user_name, opportunity_id, opportunity_title, amount,
+          COALESCE(quantity, 1), method, mode, status, reference, provider_reference,
+          checkout_url, phone, COALESCE(stock_decremented, 0), created_at, updated_at
+        FROM payments
+      `);
+      await run('DROP TABLE payments');
+      await run('ALTER TABLE payments_migrated RENAME TO payments');
+      await run('CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id)');
+      await run('CREATE INDEX IF NOT EXISTS idx_payments_opportunity_id ON payments(opportunity_id)');
+    }
+  } finally {
+    await run('PRAGMA foreign_keys = ON');
+  }
+
+  console.log('✅ Legacy tables migrated (marché + Wave)');
 }
 
 // Query helpers
@@ -256,18 +425,18 @@ const queries = {
     [term, term, term, term]
   ),
   createOpportunity: (opp) => run(
-    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, objective, requirements, skills, icon, latitude, longitude, image_url, video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, objective, quantity, requirements, skills, icon, latitude, longitude, image_url, image_urls, video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [opp.id, opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
-     opp.material_mode, opp.objective, opp.requirements, opp.skills, opp.icon, opp.latitude,
-     opp.longitude, opp.image_url, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
+     opp.material_mode, opp.objective, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
+     opp.longitude, opp.image_url, opp.image_urls, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
      opp.phone_number, opp.whatsapp_number, opp.created_by]
   ),
   updateOpportunity: (opp, id) => run(
-    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, objective = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, video_url = ?, pdf_url = ?, ppt_url = ?, google_form_url = ?, phone_number = ?, whatsapp_number = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, objective = ?, quantity = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, image_urls = ?, video_url = ?, pdf_url = ?, ppt_url = ?, google_form_url = ?, phone_number = ?, whatsapp_number = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
-     opp.material_mode, opp.objective, opp.requirements, opp.skills, opp.icon, opp.latitude,
-     opp.longitude, opp.image_url, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
+     opp.material_mode, opp.objective, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
+     opp.longitude, opp.image_url, opp.image_urls, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
      opp.phone_number, opp.whatsapp_number, id]
   ),
   deleteOpportunity: (id) => run('DELETE FROM opportunities WHERE id = ?', [id]),
@@ -293,10 +462,10 @@ const queries = {
 
   // Payments
   createPayment: (p) => run(
-    `INSERT INTO payments (id, user_id, user_name, opportunity_id, opportunity_title, amount, method, mode, status, reference, provider_reference, checkout_url, phone)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [p.id, p.user_id, p.user_name, p.opportunity_id, p.opportunity_title, p.amount, p.method,
-     p.mode, p.status, p.reference, p.provider_reference, p.checkout_url, p.phone]
+    `INSERT INTO payments (id, user_id, user_name, opportunity_id, opportunity_title, amount, quantity, method, mode, status, reference, provider_reference, checkout_url, phone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [p.id, p.user_id, p.user_name, p.opportunity_id, p.opportunity_title, p.amount, p.quantity || 1,
+     p.method, p.mode, p.status, p.reference, p.provider_reference, p.checkout_url, p.phone]
   ),
   getPaymentById: (id) => get('SELECT * FROM payments WHERE id = ?', [id]),
   getPaymentByReference: (reference) => get('SELECT * FROM payments WHERE reference = ?', [reference]),
@@ -304,6 +473,95 @@ const queries = {
   getAllPayments: () => all('SELECT * FROM payments ORDER BY created_at DESC'),
   updatePaymentStatus: (status, providerReference, id) => run(
     'UPDATE payments SET status = ?, provider_reference = COALESCE(?, provider_reference), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+    [status, providerReference || null, id]
+  ),
+  claimPaymentStock: (id) => run(
+    'UPDATE payments SET stock_decremented = 1 WHERE id = ? AND stock_decremented = 0', [id]
+  ),
+  decrementOpportunityQuantity: (id, quantity) => run(
+    'UPDATE opportunities SET quantity = MAX(COALESCE(quantity, 0) - ?, 0), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+    [quantity, id]
+  ),
+
+  // Paid formations (PDF / video premium content)
+  getAllPaidFormations: () => all(
+    `SELECT f.*,
+       (SELECT COUNT(*) FROM paid_formation_videos v WHERE v.formation_id = f.id) AS videos_count
+     FROM paid_formations f ORDER BY f.created_at DESC`
+  ),
+  getPaidFormationById: (id) => get(
+    `SELECT f.*,
+       (SELECT COUNT(*) FROM paid_formation_videos v WHERE v.formation_id = f.id) AS videos_count
+     FROM paid_formations f WHERE f.id = ?`, [id]
+  ),
+  createPaidFormation: (f) => run(
+    `INSERT INTO paid_formations
+       (id, title, description, cover_image_url, format, pdf_summary, pdf_url, pdf_price, video_price, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [f.id, f.title, f.description, f.cover_image_url || null, f.format,
+     f.pdf_summary || null, f.pdf_url || null, f.pdf_price || null,
+     f.video_price || null, f.created_by || null]
+  ),
+  updatePaidFormation: (f, id) => run(
+    `UPDATE paid_formations SET title = ?, description = ?, cover_image_url = ?, format = ?,
+       pdf_summary = ?, pdf_url = ?, pdf_price = ?, video_price = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`,
+    [f.title, f.description, f.cover_image_url || null, f.format,
+     f.pdf_summary || null, f.pdf_url || null, f.pdf_price || null,
+     f.video_price || null, id]
+  ),
+  deletePaidFormation: (id) => run('DELETE FROM paid_formations WHERE id = ?', [id]),
+
+  getFormationVideos: (formationId) => all(
+    'SELECT * FROM paid_formation_videos WHERE formation_id = ? ORDER BY order_index ASC, rowid ASC',
+    [formationId]
+  ),
+  getFormationVideoById: (id) => get('SELECT * FROM paid_formation_videos WHERE id = ?', [id]),
+  getFormationVideoByFile: (filename) => get(
+    "SELECT * FROM paid_formation_videos WHERE video_url LIKE '%' || ?", [`/files/${filename}`]
+  ),
+  getPaidFormationByFile: (filename) => get(
+    "SELECT * FROM paid_formations WHERE pdf_url LIKE '%' || ?", [`/files/${filename}`]
+  ),
+  createFormationVideo: (v) => run(
+    `INSERT INTO paid_formation_videos (id, formation_id, title, description, video_url, order_index)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [v.id, v.formation_id, v.title, v.description || null, v.video_url, v.order_index || 0]
+  ),
+  updateFormationVideo: (v, id) => run(
+    'UPDATE paid_formation_videos SET title = ?, description = ?, video_url = ?, order_index = ? WHERE id = ?',
+    [v.title, v.description || null, v.video_url, v.order_index || 0, id]
+  ),
+  deleteFormationVideo: (id) => run('DELETE FROM paid_formation_videos WHERE id = ?', [id]),
+
+  createFormationPurchase: (p) => run(
+    `INSERT INTO formation_purchases
+       (id, user_id, user_name, formation_id, formation_title, access_type, amount, method,
+        status, reference, provider_reference, checkout_url, phone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [p.id, p.user_id, p.user_name, p.formation_id, p.formation_title, p.access_type,
+     p.amount, p.method, p.status, p.reference, p.provider_reference || null,
+     p.checkout_url || null, p.phone || null]
+  ),
+  getFormationPurchaseById: (id) => get('SELECT * FROM formation_purchases WHERE id = ?', [id]),
+  getFormationPurchaseByReference: (reference) => get(
+    'SELECT * FROM formation_purchases WHERE reference = ?', [reference]
+  ),
+  getUserFormationPurchases: (userId) => all(
+    'SELECT * FROM formation_purchases WHERE user_id = ? ORDER BY created_at DESC', [userId]
+  ),
+  getAllFormationPurchases: () => all(
+    'SELECT * FROM formation_purchases ORDER BY created_at DESC'
+  ),
+  getFormationAccess: (userId, formationId, accessType) => get(
+    `SELECT * FROM formation_purchases
+     WHERE user_id = ? AND formation_id = ? AND access_type = ? AND status = 'completed'
+     ORDER BY created_at DESC LIMIT 1`,
+    [userId, formationId, accessType]
+  ),
+  updateFormationPurchaseStatus: (status, providerReference, id) => run(
+    `UPDATE formation_purchases SET status = ?, provider_reference = COALESCE(?, provider_reference),
+       updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [status, providerReference || null, id]
   ),
 

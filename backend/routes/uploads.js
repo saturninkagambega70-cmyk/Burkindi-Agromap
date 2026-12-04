@@ -11,6 +11,11 @@ if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
+const privateUploadsDir = path.join(__dirname, '..', 'private_uploads');
+if (!fs.existsSync(privateUploadsDir)) {
+  fs.mkdirSync(privateUploadsDir, { recursive: true });
+}
+
 const allowedMimes = new Set([
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
   'video/mp4', 'video/webm', 'video/quicktime',
@@ -35,6 +40,15 @@ const storage = multer.diskStorage({
   },
 });
 
+const privateStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, privateUploadsDir),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const safe = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    cb(null, `${safe}${ext}`);
+  },
+});
+
 const upload = multer({
   storage,
   limits: { fileSize: 25 * 1024 * 1024 },
@@ -45,6 +59,31 @@ const upload = multer({
     }
     cb(new Error('Type de fichier non autorisé'));
   },
+});
+
+const privateUpload = multer({
+  storage: privateStorage,
+  limits: { fileSize: 200 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (allowedMimes.has(file.mimetype) && allowedExtensions.has(ext)) {
+      return cb(null, true);
+    }
+    cb(new Error('Type de fichier non autorisé'));
+  },
+});
+
+router.post('/private', authenticateToken, requireAdmin, privateUpload.single('file'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'Aucun fichier reçu' });
+  }
+  return res.status(201).json({
+    url: `/api/formations/files/${req.file.filename}`,
+    filename: req.file.filename,
+    mimetype: req.file.mimetype,
+    size: req.file.size,
+    private: true,
+  });
 });
 
 router.post('/', authenticateToken, requireAdmin, upload.single('file'), (req, res) => {

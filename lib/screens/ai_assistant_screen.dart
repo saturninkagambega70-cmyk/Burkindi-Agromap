@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import '../../constants/colors.dart';
+import '../../l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 
 class AiAssistantScreen extends StatefulWidget {
@@ -16,6 +19,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final List<Map<String, dynamic>> _messages = [];
   bool _loading = false;
   final _picker = ImagePicker();
+  final SpeechToText _speech = SpeechToText();
+  bool _isListening = false;
+  bool _speechReady = false;
 
   final List<String> _suggestions = [
     'Quelles cultures conviennent au Burkina Faso ?',
@@ -69,7 +75,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   void _showImageSource() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Wrap(
@@ -88,6 +94,70 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         ),
       ),
     );
+  }
+
+  void _showSnack(String message, Color color) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+  }
+
+  Future<void> _toggleListening() async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_isListening) {
+      await _speech.stop();
+      if (mounted) setState(() => _isListening = false);
+      return;
+    }
+
+    try {
+      if (!_speechReady) {
+        _speechReady = await _speech.initialize(
+          onStatus: (status) {
+            if (!mounted) return;
+            if (status == SpeechToText.doneStatus ||
+                status == SpeechToText.notListeningStatus) {
+              setState(() => _isListening = false);
+            }
+          },
+          onError: (error) {
+            if (!mounted) return;
+            setState(() => _isListening = false);
+            _showSnack(l10n.microphonePermission, AppColors.error);
+          },
+        );
+      }
+      if (!_speechReady) {
+        _showSnack(l10n.voiceUnavailable, AppColors.error);
+        return;
+      }
+
+      setState(() => _isListening = true);
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() {
+            _controller.text = result.recognizedWords;
+            _controller.selection = TextSelection.fromPosition(
+              TextPosition(offset: _controller.text.length),
+            );
+          });
+          if (result.finalResult) {
+            setState(() => _isListening = false);
+          }
+        },
+        localeId: 'fr_FR',
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 3),
+        partialResults: true,
+        cancelOnError: true,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isListening = false);
+      _showSnack(l10n.voiceUnavailable, AppColors.error);
+    }
   }
 
   @override
@@ -154,11 +224,44 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ),
           ),
           if (_loading) const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()),
+          if (_isListening)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight.withAlpha(26),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.mic, color: AppColors.error),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      AppLocalizations.of(context)!.listening,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _toggleListening,
+                    child: Text(AppLocalizations.of(context)!.stopListening),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
               children: [
                 IconButton(onPressed: _showImageSource, icon: const Icon(Icons.add_a_photo)),
+                IconButton(
+                  onPressed: _toggleListening,
+                  tooltip: AppLocalizations.of(context)!.voiceInput,
+                  icon: Icon(
+                    _isListening ? Icons.mic : Icons.mic_none,
+                    color: _isListening ? AppColors.error : null,
+                  ),
+                ),
                 Expanded(
                   child: TextField(
                     controller: _controller,

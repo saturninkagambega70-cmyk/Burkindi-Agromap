@@ -14,7 +14,7 @@ const crypto = require('crypto');
  * switch to real providers. Each provider endpoint must accept the JSON body
  * described below and return { status, transactionId, checkoutUrl }.
  */
-const PAYMENT_METHODS = ['orange_money', 'moov_money', 'card'];
+const PAYMENT_METHODS = ['orange_money', 'moov_money', 'wave', 'card'];
 
 const mode = (process.env.PAYMENT_MODE || 'demo').toLowerCase();
 const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -33,6 +33,13 @@ const providers = {
     apiUrl: process.env.MOOV_MONEY_API_URL || '',
     apiKey: process.env.MOOV_MONEY_API_KEY || '',
     merchantId: process.env.MOOV_MONEY_MERCHANT_ID || '',
+  },
+  wave: {
+    name: 'Wave',
+    prefix: 'WAVE',
+    apiUrl: process.env.WAVE_API_URL || '',
+    apiKey: process.env.WAVE_API_KEY || '',
+    merchantId: process.env.WAVE_MERCHANT_ID || '',
   },
   card: {
     name: 'Carte bancaire',

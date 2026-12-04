@@ -165,7 +165,6 @@ class AppLocalizations {
 
   // Map
   String get all => translate('all');
-  String get farms => translate('farms');
   String get offers => translate('offers');
   String get ngoProjects => translate('ngoProjects');
   String get selectOpportunity => translate('selectOpportunity');
@@ -274,7 +273,6 @@ class AppLocalizations {
   String get employment => translate('employment');
   String get training => translate('training');
   String get material => translate('material');
-  String get farm => translate('farm');
   String get ngoProject => translate('ngoProject');
 
   // Legal
@@ -320,6 +318,51 @@ class AppLocalizations {
   String get freeAnnouncement => translate('freeAnnouncement');
   String get cardNoData => translate('cardNoData');
   String get amount => translate('amount');
+
+  // Market, premium formations and voice input
+  String get market => translate('market');
+  String get quantity => translate('quantity');
+  String get stock => translate('stock');
+  String get availableStock => translate('availableStock');
+  String get outOfStock => translate('outOfStock');
+  String get priceUnavailable => translate('priceUnavailable');
+  String get total => translate('total');
+  String get wave => translate('wave');
+  String get productImages => translate('productImages');
+  String get addImage => translate('addImage');
+  String get premiumFormations => translate('premiumFormations');
+  String get premiumFormationsSubtitle => translate('premiumFormationsSubtitle');
+  String get noPremiumFormations => translate('noPremiumFormations');
+  String get freePreview => translate('freePreview');
+  String get pdfSummary => translate('pdfSummary');
+  String get buyPdfAccess => translate('buyPdfAccess');
+  String get buyVideoAccess => translate('buyVideoAccess');
+  String get firstVideoFree => translate('firstVideoFree');
+  String get lockedContent => translate('lockedContent');
+  String get unlockedContent => translate('unlockedContent');
+  String get accessGranted => translate('accessGranted');
+  String get alreadyPurchased => translate('alreadyPurchased');
+  String get content => translate('content');
+  String get format => translate('format');
+  String get pdfFormat => translate('pdfFormat');
+  String get videoFormat => translate('videoFormat');
+  String get coverImage => translate('coverImage');
+  String get videos => translate('videos');
+  String get addVideo => translate('addVideo');
+  String get editVideo => translate('editVideo');
+  String get videoTitle => translate('videoTitle');
+  String get videoDescription => translate('videoDescription');
+  String get uploadVideo => translate('uploadVideo');
+  String get pricePdfAccess => translate('pricePdfAccess');
+  String get priceVideoAccess => translate('priceVideoAccess');
+  String get purchaseAccess => translate('purchaseAccess');
+  String get contentLockedHint => translate('contentLockedHint');
+  String get voiceInput => translate('voiceInput');
+  String get listening => translate('listening');
+  String get voiceUnavailable => translate('voiceUnavailable');
+  String get microphonePermission => translate('microphonePermission');
+  String get stopListening => translate('stopListening');
+  String get speakNow => translate('speakNow');
 }
 
 class _AppLocalizationsDelegate

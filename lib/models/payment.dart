@@ -1,6 +1,7 @@
 enum PaymentMethod {
   orangeMoney,
   moovMoney,
+  wave,
   card,
 }
 
@@ -11,6 +12,8 @@ extension PaymentMethodExtension on PaymentMethod {
         return 'Orange Money';
       case PaymentMethod.moovMoney:
         return 'Moov Money';
+      case PaymentMethod.wave:
+        return 'Wave';
       case PaymentMethod.card:
         return 'Carte bancaire';
     }
@@ -22,6 +25,8 @@ extension PaymentMethodExtension on PaymentMethod {
         return '🟠';
       case PaymentMethod.moovMoney:
         return '🔵';
+      case PaymentMethod.wave:
+        return '🌊';
       case PaymentMethod.card:
         return '💳';
     }
@@ -36,6 +41,8 @@ extension PaymentMethodExtension on PaymentMethod {
         return 'orange_money';
       case PaymentMethod.moovMoney:
         return 'moov_money';
+      case PaymentMethod.wave:
+        return 'wave';
       case PaymentMethod.card:
         return 'card';
     }
@@ -47,6 +54,8 @@ extension PaymentMethodExtension on PaymentMethod {
         return PaymentMethod.orangeMoney;
       case 'moov_money':
         return PaymentMethod.moovMoney;
+      case 'wave':
+        return PaymentMethod.wave;
       default:
         return PaymentMethod.values.firstWhere(
           (e) => e.name == value,
@@ -92,6 +101,7 @@ class Payment {
   final String opportunityId;
   final String opportunityTitle;
   final double amount;
+  final int quantity;
   final PaymentMethod method;
   final String? mode;
   final PaymentStatus status;
@@ -108,6 +118,7 @@ class Payment {
     required this.opportunityId,
     required this.opportunityTitle,
     required this.amount,
+    this.quantity = 1,
     required this.method,
     this.mode,
     this.status = PaymentStatus.pending,
@@ -128,6 +139,7 @@ class Payment {
       opportunityId: map['opportunity_id'] as String? ?? '',
       opportunityTitle: map['opportunity_title'] as String? ?? '',
       amount: (map['amount'] as num?)?.toDouble() ?? 0,
+      quantity: (map['quantity'] as num?)?.toInt() ?? 1,
       method: PaymentMethodExtension.fromString(map['method'] as String?),
       mode: map['mode'] as String?,
       status: PaymentStatusExtension.fromString(map['status'] as String?),

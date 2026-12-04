@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Le microphone permet de dicter vos questions à l'agent IA agricole.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>La reconnaissance vocale convertit vos questions en texte pour l'agent IA.</string>
 </dict>
 </plist>

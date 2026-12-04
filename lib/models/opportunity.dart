@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class Opportunity {
   final String id;
   final String title;
@@ -6,14 +8,17 @@ class Opportunity {
   final String organization;
   final OpportunityType type;
 
-  /// Administrator-fixed price in FCFA. Only used for [OpportunityType.materiel].
-  /// Jobs and trainings are always free.
+  /// Administrator-fixed price in FCFA. Only used for market products and
+  /// equipment. Jobs and trainings are always free.
   final double? price;
+
+  /// Available stock. Only used for market products and equipment.
+  final int? quantity;
 
   /// 'achat', 'location' or 'both'. Only used for [OpportunityType.materiel].
   final String? materialMode;
 
-  /// Objective defined by the administrator for farms and NGO projects.
+  /// Objective defined by the administrator for NGO projects.
   final String? objective;
 
   final List<String> requirements;
@@ -22,6 +27,7 @@ class Opportunity {
   final double? latitude;
   final double? longitude;
   final String? imageUrl;
+  final List<String> imageUrls;
   final String? videoUrl;
   final String? pdfUrl;
   final String? pptUrl;
@@ -37,6 +43,7 @@ class Opportunity {
     required this.organization,
     required this.type,
     this.price,
+    this.quantity,
     this.materialMode,
     this.objective,
     required this.requirements,
@@ -45,6 +52,7 @@ class Opportunity {
     this.latitude,
     this.longitude,
     this.imageUrl,
+    this.imageUrls = const [],
     this.videoUrl,
     this.pdfUrl,
     this.pptUrl,
@@ -54,7 +62,9 @@ class Opportunity {
   });
 
   bool get isPayable =>
-      type == OpportunityType.materiel && price != null && price! > 0;
+      (type == OpportunityType.materiel || type == OpportunityType.marche) &&
+      price != null &&
+      price! > 0;
 
   bool get isFree =>
       type == OpportunityType.emploi || type == OpportunityType.formation;
@@ -62,19 +72,37 @@ class Opportunity {
   bool get hasObjective =>
       objective != null &&
       objective!.isNotEmpty &&
-      (type == OpportunityType.ferme || type == OpportunityType.ong);
+      type == OpportunityType.ong;
 
   bool get canBuy =>
-      materialMode == null || materialMode == 'both' || materialMode == 'achat';
-
-  bool get canRent => materialMode == null ||
+      type == OpportunityType.marche ||
+      materialMode == null ||
       materialMode == 'both' ||
-      materialMode == 'location';
+      materialMode == 'achat';
+
+  bool get canRent =>
+      type == OpportunityType.materiel &&
+      (materialMode == null ||
+          materialMode == 'both' ||
+          materialMode == 'location');
+
+  bool get isOutOfStock =>
+      isPayable && quantity != null && quantity! <= 0;
+
+  int get availableQuantity => quantity ?? 1;
+
+  /// All images for this listing. Falls back to [imageUrl] for older records.
+  List<String> get allImageUrls {
+    if (imageUrls.isNotEmpty) return imageUrls;
+    if (imageUrl != null && imageUrl!.isNotEmpty) return [imageUrl!];
+    return const [];
+  }
 
   String? get formattedPrice =>
       price == null ? null : '${price!.toStringAsFixed(0)} FCFA';
 
-  String get defaultMaterialMode => canRent ? 'location' : 'achat';
+  String get defaultMaterialMode =>
+      type == OpportunityType.marche ? 'achat' : (canRent ? 'location' : 'achat');
 
   /// Google Form URL, normalized so users can open it even if the admin
   /// forgot to type "https://".
@@ -96,6 +124,7 @@ class Opportunity {
       'organization': organization,
       'type': type.name,
       'price': price,
+      'quantity': quantity,
       'material_mode': materialMode,
       'objective': objective,
       'requirements': requirements.join('|||'),
@@ -104,6 +133,7 @@ class Opportunity {
       'latitude': latitude,
       'longitude': longitude,
       'image_url': imageUrl,
+      'image_urls': imageUrls.join('|||'),
       'video_url': videoUrl,
       'pdf_url': pdfUrl,
       'ppt_url': pptUrl,
@@ -122,6 +152,7 @@ class Opportunity {
       organization: map['organization'] as String? ?? '',
       type: _parseType(map['type']),
       price: (map['price'] as num?)?.toDouble(),
+      quantity: (map['quantity'] as num?)?.toInt(),
       materialMode: map['material_mode'] as String? ?? map['materialMode'] as String?,
       objective: map['objective'] as String?,
       requirements: _parseList(map['requirements']),
@@ -129,7 +160,8 @@ class Opportunity {
       icon: map['icon'] as String? ?? '💼',
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),
-      imageUrl: map['image_url'] as String?,
+      imageUrl: map['image_url'] as String? ?? map['imageUrl'] as String?,
+      imageUrls: _parseImages(map['image_urls'] ?? map['imageUrls'], map['image_url'] ?? map['imageUrl']),
       videoUrl: map['video_url'] as String?,
       pdfUrl: map['pdf_url'] as String?,
       pptUrl: map['ppt_url'] as String?,
@@ -142,12 +174,43 @@ class Opportunity {
   static OpportunityType _parseType(dynamic type) {
     if (type is int) return OpportunityType.values[type];
     if (type is String) {
+      // Older databases and cached responses used "ferme".
+      if (type == 'ferme') return OpportunityType.marche;
       return OpportunityType.values.firstWhere(
         (e) => e.name == type,
         orElse: () => OpportunityType.emploi,
       );
     }
     return OpportunityType.emploi;
+  }
+
+  static List<String> _parseImages(dynamic value, dynamic fallback) {
+    final images = <String>[];
+    if (value is List) {
+      images.addAll(
+        value.map((e) => e.toString()).where((e) => e.trim().isNotEmpty),
+      );
+    } else if (value is String && value.trim().isNotEmpty) {
+      final raw = value.trim();
+      if (raw.startsWith('[')) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is List) {
+            images.addAll(
+              decoded.map((e) => e.toString()).where((e) => e.trim().isNotEmpty),
+            );
+          }
+        } catch (_) {
+          // Ignore malformed JSON and fall back to image_url.
+        }
+      } else {
+        images.addAll(raw.split('|||').where((e) => e.trim().isNotEmpty));
+      }
+    }
+    if (images.isEmpty && fallback is String && fallback.trim().isNotEmpty) {
+      images.add(fallback);
+    }
+    return images;
   }
 
   static List<String> _parseList(dynamic value) {
@@ -166,7 +229,7 @@ enum OpportunityType {
   emploi,
   formation,
   materiel,
-  ferme,
+  marche,
   ong,
 }
 
@@ -179,8 +242,8 @@ extension OpportunityTypeExtension on OpportunityType {
         return 'Formation';
       case OpportunityType.materiel:
         return 'Matériel';
-      case OpportunityType.ferme:
-        return 'Ferme';
+      case OpportunityType.marche:
+        return 'Marché';
       case OpportunityType.ong:
         return 'Projet ONG';
     }
@@ -194,8 +257,8 @@ extension OpportunityTypeExtension on OpportunityType {
         return '🎓';
       case OpportunityType.materiel:
         return '🚜';
-      case OpportunityType.ferme:
-        return '🌾';
+      case OpportunityType.marche:
+        return '🛒';
       case OpportunityType.ong:
         return '🤝';
     }

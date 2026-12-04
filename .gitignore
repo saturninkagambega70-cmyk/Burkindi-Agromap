@@ -58,6 +58,8 @@ temp_users.json
 
 # Backend
 backend/node_modules/
+backend/uploads/
+backend/private_uploads/
 backend/logs/
 backend/agromap.db
 backend/agromap.db-shm

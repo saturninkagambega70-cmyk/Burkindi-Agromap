@@ -147,9 +147,9 @@ class _MapScreenContentState extends State<MapScreenContent> {
                       ),
                       const SizedBox(width: 8),
                       _FilterChip(
-                        label: l10n.farms,
-                        isSelected: _selectedFilterType == OpportunityType.ferme,
-                        onTap: () => setState(() => _selectedFilterType = OpportunityType.ferme),
+                        label: l10n.market,
+                        isSelected: _selectedFilterType == OpportunityType.marche,
+                        onTap: () => setState(() => _selectedFilterType = OpportunityType.marche),
                       ),
                       const SizedBox(width: 8),
                       _FilterChip(

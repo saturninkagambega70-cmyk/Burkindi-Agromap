@@ -168,7 +168,7 @@ void main() {
       expect(OpportunityType.emploi.displayName, 'Emploi');
       expect(OpportunityType.formation.displayName, 'Formation');
       expect(OpportunityType.materiel.displayName, 'Matériel');
-      expect(OpportunityType.ferme.displayName, 'Ferme');
+      expect(OpportunityType.marche.displayName, 'Marché');
       expect(OpportunityType.ong.displayName, 'Projet ONG');
     });
 
@@ -176,7 +176,7 @@ void main() {
       expect(OpportunityType.emploi.emoji, '💼');
       expect(OpportunityType.formation.emoji, '🎓');
       expect(OpportunityType.materiel.emoji, '🚜');
-      expect(OpportunityType.ferme.emoji, '🌾');
+      expect(OpportunityType.marche.emoji, '🛒');
       expect(OpportunityType.ong.emoji, '🤝');
     });
   });

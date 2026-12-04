@@ -10,6 +10,7 @@ import 'opportunity_form.dart';
 import 'detail_screen.dart';
 import 'admin/course_form_screen.dart';
 import 'admin/lessons_admin_screen.dart';
+import 'admin/paid_formations_admin_screen.dart';
 import 'settings_pages.dart';
 
 class AdminDashboard extends StatefulWidget {
@@ -356,16 +357,54 @@ class _AdminDashboardState extends State<AdminDashboard> {
           itemCount: courses.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
-              return Card(
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.primaryLight,
-                    child: Icon(Icons.add, color: AppColors.white),
+              return Column(
+                children: [
+                  Card(
+                    margin: const EdgeInsets.symmetric(vertical: 8),
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: AppColors.primaryLight,
+                        child: Icon(Icons.add, color: AppColors.white),
+                      ),
+                      title: Text(
+                        'Ajouter une formation',
+                        style: AppTextStyles.bodyBold,
+                      ),
+                      onTap: _openCourseForm,
+                    ),
                   ),
-                  title: Text('Ajouter une formation', style: AppTextStyles.bodyBold),
-                  onTap: _openCourseForm,
-                ),
+                  Card(
+                    margin: const EdgeInsets.symmetric(vertical: 8),
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: AppColors.accentOrange,
+                        child: Icon(
+                          Icons.workspace_premium,
+                          color: AppColors.white,
+                        ),
+                      ),
+                      title: Text(
+                        'Formations PDF & Vidéo',
+                        style: AppTextStyles.bodyBold,
+                      ),
+                      subtitle: Text(
+                        'Gérer les contenus premium payants',
+                        style: AppTextStyles.caption,
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        await Navigator.push<void>(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const PaidFormationsAdminScreen(),
+                          ),
+                        );
+                        if (context.mounted) _refresh();
+                      },
+                    ),
+                  ),
+                ],
               );
             }
             final course = courses[index - 1];
@@ -550,6 +589,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   all.where((o) => o.type == OpportunityType.materiel).length,
                 ).toString(),
               );
+              final marketCtrl = TextEditingController(
+                text: ApiService.getStatValue(
+                  stats,
+                  'marche',
+                  all.where((o) => o.type == OpportunityType.marche).length,
+                ).toString(),
+              );
               final projCtrl = TextEditingController(
                 text: ApiService.getStatValue(
                   stats,
@@ -567,6 +613,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       _buildStatField('Emplois', jobsCtrl),
                       _buildStatField('Formations', trainCtrl),
                       _buildStatField('Matériel', equipCtrl),
+                      _buildStatField('Marché', marketCtrl),
                       _buildStatField('Projets', projCtrl),
                     ],
                   ),
