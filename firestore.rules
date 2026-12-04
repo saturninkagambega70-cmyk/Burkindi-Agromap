@@ -21,7 +21,7 @@ service cloud.firestore {
         && data.title.size() < 200
         && data.description is string
         && data.description.size() < 5000
-        && data.type in ['emploi', 'formation', 'materiel', 'ferme', 'ong']
+        && data.type in ['emploi', 'formation', 'materiel', 'marche']
         && (!('location' in data) || data.location is string)
         && (!('salary' in data) || data.salary is string)
         && (!('phoneNumber' in data) || data.phoneNumber is string)

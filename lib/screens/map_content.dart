@@ -157,12 +157,6 @@ class _MapScreenContentState extends State<MapScreenContent> {
                         isSelected: _selectedFilterType == OpportunityType.emploi,
                         onTap: () => setState(() => _selectedFilterType = OpportunityType.emploi),
                       ),
-                      const SizedBox(width: 8),
-                      _FilterChip(
-                        label: l10n.ngoProjects,
-                        isSelected: _selectedFilterType == OpportunityType.ong,
-                        onTap: () => setState(() => _selectedFilterType = OpportunityType.ong),
-                      ),
                     ],
                   ),
                 ),

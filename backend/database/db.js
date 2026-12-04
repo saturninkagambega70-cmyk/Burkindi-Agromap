@@ -60,11 +60,10 @@ async function initDB() {
         description TEXT NOT NULL,
         location TEXT NOT NULL,
         organization TEXT NOT NULL,
-        type TEXT NOT NULL CHECK(type IN ('emploi', 'formation', 'materiel', 'marche', 'ong')),
+        type TEXT NOT NULL CHECK(type IN ('emploi', 'formation', 'materiel', 'marche')),
         salary TEXT,
         price REAL,
         material_mode TEXT DEFAULT 'both',
-        objective TEXT,
         quantity INTEGER DEFAULT 1,
         requirements TEXT,
         skills TEXT,
@@ -273,16 +272,15 @@ async function initDB() {
   // Add columns introduced after the first release to existing databases.
   await ensureColumn('opportunities', 'price', 'REAL');
   await ensureColumn('opportunities', 'material_mode', "TEXT DEFAULT 'both'");
-  await ensureColumn('opportunities', 'objective', 'TEXT');
   await ensureColumn('opportunities', 'google_form_url', 'TEXT');
   await ensureColumn('opportunities', 'quantity', 'INTEGER DEFAULT 1');
   await ensureColumn('opportunities', 'image_urls', 'TEXT');
   await ensureColumn('payments', 'quantity', 'INTEGER NOT NULL DEFAULT 1');
   await ensureColumn('payments', 'stock_decremented', 'INTEGER NOT NULL DEFAULT 0');
 
-  // The first schema used CHECK(type IN (..., 'ferme', ...)) and did not
-  // accept Wave payments. SQLite cannot alter a CHECK constraint, so rebuild
-  // those two tables once when an old database is detected.
+  // The first schema used CHECK(type IN (..., 'ferme', ...)) and later added
+  // NGO projects. SQLite cannot alter a CHECK constraint or drop a column
+  // easily, so rebuild the opportunities table when an old shape is detected.
   await migrateLegacyTables();
 
   console.log('✅ Database initialized');
@@ -298,7 +296,10 @@ async function ensureColumn(table, column, definition) {
 async function migrateLegacyTables() {
   const oppRow = await get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'opportunities'");
   const payRow = await get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payments'");
-  const rebuildOpp = !!oppRow && oppRow.sql.includes("'ferme'");
+  const rebuildOpp = !!oppRow &&
+    (oppRow.sql.includes("'ferme'") ||
+      oppRow.sql.includes("'ong'") ||
+      oppRow.sql.includes('objective'));
   const rebuildPay = !!payRow && !payRow.sql.includes("'wave'");
 
   if (!rebuildOpp && !rebuildPay) return;
@@ -306,6 +307,21 @@ async function migrateLegacyTables() {
   await run('PRAGMA foreign_keys = OFF');
   try {
     if (rebuildOpp) {
+      // NGO projects are no longer part of the application. Remove their
+      // dependent records before dropping the old table.
+      await run(`
+        DELETE FROM bookmarks
+        WHERE opportunity_id IN (SELECT id FROM opportunities WHERE type = 'ong')
+      `);
+      await run(`
+        DELETE FROM applications
+        WHERE opportunity_id IN (SELECT id FROM opportunities WHERE type = 'ong')
+      `);
+      await run(`
+        DELETE FROM payments
+        WHERE opportunity_id IN (SELECT id FROM opportunities WHERE type = 'ong')
+      `);
+
       await run(`
         CREATE TABLE opportunities_migrated (
           id TEXT PRIMARY KEY,
@@ -313,11 +329,10 @@ async function migrateLegacyTables() {
           description TEXT NOT NULL,
           location TEXT NOT NULL,
           organization TEXT NOT NULL,
-          type TEXT NOT NULL CHECK(type IN ('emploi', 'formation', 'materiel', 'marche', 'ong')),
+          type TEXT NOT NULL CHECK(type IN ('emploi', 'formation', 'materiel', 'marche')),
           salary TEXT,
           price REAL,
           material_mode TEXT DEFAULT 'both',
-          objective TEXT,
           quantity INTEGER DEFAULT 1,
           requirements TEXT,
           skills TEXT,
@@ -340,17 +355,18 @@ async function migrateLegacyTables() {
       await run(`
         INSERT INTO opportunities_migrated (
           id, title, description, location, organization, type, salary, price,
-          material_mode, objective, quantity, requirements, skills, icon, latitude,
+          material_mode, quantity, requirements, skills, icon, latitude,
           longitude, image_url, image_urls, video_url, pdf_url, ppt_url,
           google_form_url, phone_number, whatsapp_number, created_by, created_at, updated_at
         )
         SELECT id, title, description, location, organization,
           CASE WHEN type = 'ferme' THEN 'marche' ELSE type END,
-          salary, price, material_mode, objective, COALESCE(quantity, 1),
+          salary, price, material_mode, COALESCE(quantity, 1),
           requirements, skills, icon, latitude, longitude, image_url, image_urls,
           video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number,
           created_by, created_at, updated_at
         FROM opportunities
+        WHERE type <> 'ong'
       `);
       await run('DROP TABLE opportunities');
       await run('ALTER TABLE opportunities_migrated RENAME TO opportunities');
@@ -400,7 +416,7 @@ async function migrateLegacyTables() {
     await run('PRAGMA foreign_keys = ON');
   }
 
-  console.log('✅ Legacy tables migrated (marché + Wave)');
+  console.log('✅ Legacy tables migrated (marché + Wave + suppression ONG)');
 }
 
 // Query helpers
@@ -425,17 +441,17 @@ const queries = {
     [term, term, term, term]
   ),
   createOpportunity: (opp) => run(
-    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, objective, quantity, requirements, skills, icon, latitude, longitude, image_url, image_urls, video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, quantity, requirements, skills, icon, latitude, longitude, image_url, image_urls, video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [opp.id, opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
-     opp.material_mode, opp.objective, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
+     opp.material_mode, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
      opp.longitude, opp.image_url, opp.image_urls, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
      opp.phone_number, opp.whatsapp_number, opp.created_by]
   ),
   updateOpportunity: (opp, id) => run(
-    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, objective = ?, quantity = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, image_urls = ?, video_url = ?, pdf_url = ?, ppt_url = ?, google_form_url = ?, phone_number = ?, whatsapp_number = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, quantity = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, image_urls = ?, video_url = ?, pdf_url = ?, ppt_url = ?, google_form_url = ?, phone_number = ?, whatsapp_number = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
-     opp.material_mode, opp.objective, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
+     opp.material_mode, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
      opp.longitude, opp.image_url, opp.image_urls, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
      opp.phone_number, opp.whatsapp_number, id]
   ),

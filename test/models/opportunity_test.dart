@@ -93,7 +93,6 @@ void main() {
       final opportunity = Opportunity.fromMap(map);
 
       expect(opportunity.price, isNull);
-      expect(opportunity.objective, isNull);
       expect(opportunity.latitude, isNull);
       expect(opportunity.longitude, isNull);
       expect(opportunity.imageUrl, isNull);
@@ -142,25 +141,6 @@ void main() {
       expect(opportunity.canBuy, isTrue);
       expect(opportunity.canRent, isTrue);
     });
-
-    test('should read objective for NGO projects', () {
-      final opportunity = Opportunity.fromMap(<String, dynamic>{
-        'id': 'ngo-1',
-        'title': 'Projet ONG',
-        'description': 'Sécurité alimentaire',
-        'location': 'Dori',
-        'organization': 'ONG',
-        'type': 'ong',
-        'objective': 'Améliorer la sécurité alimentaire',
-        'requirements': <String>[],
-        'skills': <String>[],
-        'icon': '🤝',
-      });
-
-      expect(opportunity.hasObjective, isTrue);
-      expect(opportunity.objective, 'Améliorer la sécurité alimentaire');
-      expect(opportunity.isPayable, isFalse);
-    });
   });
 
   group('OpportunityType', () {
@@ -169,7 +149,6 @@ void main() {
       expect(OpportunityType.formation.displayName, 'Formation');
       expect(OpportunityType.materiel.displayName, 'Matériel');
       expect(OpportunityType.marche.displayName, 'Marché');
-      expect(OpportunityType.ong.displayName, 'Projet ONG');
     });
 
     test('should return correct emojis', () {
@@ -177,7 +156,6 @@ void main() {
       expect(OpportunityType.formation.emoji, '🎓');
       expect(OpportunityType.materiel.emoji, '🚜');
       expect(OpportunityType.marche.emoji, '🛒');
-      expect(OpportunityType.ong.emoji, '🤝');
     });
   });
 }

@@ -18,9 +18,6 @@ class Opportunity {
   /// 'achat', 'location' or 'both'. Only used for [OpportunityType.materiel].
   final String? materialMode;
 
-  /// Objective defined by the administrator for NGO projects.
-  final String? objective;
-
   final List<String> requirements;
   final List<String> skills;
   final String icon;
@@ -45,7 +42,6 @@ class Opportunity {
     this.price,
     this.quantity,
     this.materialMode,
-    this.objective,
     required this.requirements,
     required this.skills,
     required this.icon,
@@ -68,11 +64,6 @@ class Opportunity {
 
   bool get isFree =>
       type == OpportunityType.emploi || type == OpportunityType.formation;
-
-  bool get hasObjective =>
-      objective != null &&
-      objective!.isNotEmpty &&
-      type == OpportunityType.ong;
 
   bool get canBuy =>
       type == OpportunityType.marche ||
@@ -126,7 +117,6 @@ class Opportunity {
       'price': price,
       'quantity': quantity,
       'material_mode': materialMode,
-      'objective': objective,
       'requirements': requirements.join('|||'),
       'skills': skills.join('|||'),
       'icon': icon,
@@ -154,7 +144,6 @@ class Opportunity {
       price: (map['price'] as num?)?.toDouble(),
       quantity: (map['quantity'] as num?)?.toInt(),
       materialMode: map['material_mode'] as String? ?? map['materialMode'] as String?,
-      objective: map['objective'] as String?,
       requirements: _parseList(map['requirements']),
       skills: _parseList(map['skills']),
       icon: map['icon'] as String? ?? '💼',
@@ -230,7 +219,6 @@ enum OpportunityType {
   formation,
   materiel,
   marche,
-  ong,
 }
 
 extension OpportunityTypeExtension on OpportunityType {
@@ -244,8 +232,6 @@ extension OpportunityTypeExtension on OpportunityType {
         return 'Matériel';
       case OpportunityType.marche:
         return 'Marché';
-      case OpportunityType.ong:
-        return 'Projet ONG';
     }
   }
 
@@ -259,8 +245,6 @@ extension OpportunityTypeExtension on OpportunityType {
         return '🚜';
       case OpportunityType.marche:
         return '🛒';
-      case OpportunityType.ong:
-        return '🤝';
     }
   }
 }

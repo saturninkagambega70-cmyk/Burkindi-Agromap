@@ -98,9 +98,10 @@ backend/
 ## 💰 Règles métier et paiements
 
 - **Emplois et formations** : toujours gratuits, aucun salaire ni prix n'est affiché. L'utilisateur postule (ou s'inscrit gratuitement à une formation).
-- **Matériel** : le prix en FCFA est fixé par l'administrateur, ainsi que le mode proposé (`achat`, `location` ou les deux). Le bouton « Postuler » est remplacé par « Payer », qui ouvre l'écran de paiement. Le montant envoyé par le client est ignoré : le serveur relit toujours le prix de la base.
-- **Fermes et projets ONG** : l'administrateur saisit un **objectif** affiché dans les détails de l'annonce.
-- **Moyens de paiement** : Orange Money, Moov Money et carte bancaire. Aucune donnée de carte n'est collectée par l'app (page hébergée par le PSP en mode live).
+- **Matériel** : le prix en FCFA est fixé par l'administrateur, ainsi que le mode proposé (`achat`, `location` ou les deux), le stock et 2 à 3 images. Le bouton « Postuler » est remplacé par « Payer », qui ouvre l'écran de paiement. Le montant envoyé par le client est ignoré : le serveur relit toujours le prix de la base.
+- **Marché** : produits en achat uniquement, avec prix, stock et 2 à 3 images. Le stock est décrémenté après un paiement complété.
+- **Formations premium** : PDF complet ou vidéos payantes, avec un paiement séparé pour chaque format. Le résumé du PDF et la première vidéo restent gratuits.
+- **Moyens de paiement** : Orange Money, Moov Money, Wave et carte bancaire. Aucune donnée de carte n'est collectée par l'app (page hébergée par le PSP en mode live).
 
 ### Mode démo (par défaut)
 

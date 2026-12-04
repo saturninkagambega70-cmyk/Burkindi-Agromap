@@ -281,12 +281,6 @@ class _DetailScreenState extends State<DetailScreen> {
                         label: l10n.price,
                         value: l10n.free,
                       ),
-                    if (opp.hasObjective)
-                      _InfoRow(
-                        icon: Icons.flag_outlined,
-                        label: l10n.objective,
-                        value: opp.objective!,
-                      ),
                     _InfoRow(
                       icon: Icons.category,
                       label: l10n.type,

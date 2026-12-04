@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { queries, run } = require('../database/db');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 
-const TYPES = ['emploi', 'formation', 'materiel', 'marche', 'ong'];
+const TYPES = ['emploi', 'formation', 'materiel', 'marche'];
 const MODES = ['achat', 'location', 'both'];
 const PURCHASABLE_TYPES = new Set(['materiel', 'marche']);
 
@@ -40,7 +40,6 @@ const parseOpp = (opp) => {
  * Business rules:
  *  - jobs and trainings are free (no salary, no price)
  *  - market products and equipment have an administrator-fixed price and stock
- *  - NGO projects carry an objective defined by the administrator
  */
 function normalizeOpportunity(body, existing = {}) {
   const type = body.type || existing.type;
@@ -66,17 +65,12 @@ function normalizeOpportunity(body, existing = {}) {
     materialMode = 'achat';
   }
 
-  const objective = type === 'ong'
-    ? (body.objective ?? existing.objective ?? null)
-    : null;
-
   return {
     data: {
       type,
       price,
       quantity,
       material_mode: materialMode,
-      objective: objective || null,
     },
   };
 }
@@ -149,7 +143,6 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
       type: data.type,
       price: data.price,
       material_mode: data.material_mode,
-      objective: data.objective,
       quantity: data.quantity,
       requirements: JSON.stringify(requirements || []),
       skills: JSON.stringify(skills || []),
@@ -206,7 +199,6 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
       type: data.type,
       price: data.price,
       material_mode: data.material_mode,
-      objective: data.objective,
       quantity: data.quantity,
       requirements: requirements ? JSON.stringify(requirements) : existing.requirements,
       skills: skills ? JSON.stringify(skills) : existing.skills,

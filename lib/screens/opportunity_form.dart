@@ -27,7 +27,6 @@ class _OpportunityFormState extends State<OpportunityForm> {
   late TextEditingController _descController;
   late TextEditingController _priceController;
   late TextEditingController _quantityController;
-  late TextEditingController _objectiveController;
   late TextEditingController _videoController;
   late TextEditingController _pdfController;
   late TextEditingController _pptController;
@@ -49,7 +48,6 @@ class _OpportunityFormState extends State<OpportunityForm> {
     OpportunityType.formation: '🎓',
     OpportunityType.materiel: '🚜',
     OpportunityType.marche: '🛒',
-    OpportunityType.ong: '🤝',
   };
 
   bool get _isMarket => _selectedType == OpportunityType.marche;
@@ -70,7 +68,6 @@ class _OpportunityFormState extends State<OpportunityForm> {
     _quantityController = TextEditingController(
       text: opp?.quantity?.toString() ?? '1',
     );
-    _objectiveController = TextEditingController(text: opp?.objective ?? '');
     _videoController = TextEditingController(text: opp?.videoUrl);
     _pdfController = TextEditingController(text: opp?.pdfUrl);
     _pptController = TextEditingController(text: opp?.pptUrl);
@@ -107,7 +104,6 @@ class _OpportunityFormState extends State<OpportunityForm> {
     _descController.dispose();
     _priceController.dispose();
     _quantityController.dispose();
-    _objectiveController.dispose();
     _videoController.dispose();
     _pdfController.dispose();
     _pptController.dispose();
@@ -156,9 +152,6 @@ class _OpportunityFormState extends State<OpportunityForm> {
       price: _isPurchasable ? double.tryParse(_priceController.text) : null,
       quantity: _isPurchasable ? int.tryParse(_quantityController.text) : null,
       materialMode: _isEquipment ? _selectedMaterialMode : null,
-      objective: _selectedType == OpportunityType.ong
-          ? _objectiveController.text.trim()
-          : null,
       type: _selectedType,
       icon: _isPurchasable
           ? _typeIcons[_selectedType]!
@@ -210,7 +203,6 @@ class _OpportunityFormState extends State<OpportunityForm> {
           'price': newOpp.price,
           'quantity': newOpp.quantity,
           'materialMode': newOpp.materialMode,
-          'objective': newOpp.objective,
           'requirements': newOpp.requirements,
           'skills': newOpp.skills,
           'icon': newOpp.icon,
@@ -482,39 +474,26 @@ class _OpportunityFormState extends State<OpportunityForm> {
                   ),
                   validator: (v) => v!.isEmpty ? l10n.required : null,
                 ),
-                if (_selectedType == OpportunityType.ong) ...[
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _objectiveController,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: l10n.objective,
-                      hintText: l10n.objectiveHint,
-                      prefixIcon: const Icon(Icons.flag_outlined),
-                    ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.success.withAlpha(26),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                ] else ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.success.withAlpha(26),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.info_outline, color: AppColors.success),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l10n.freeAnnouncement,
-                            style: AppTextStyles.caption,
-                          ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, color: AppColors.success),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.freeAnnouncement,
+                          style: AppTextStyles.caption,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
                 const SizedBox(height: 16),
                 Row(
                   children: [

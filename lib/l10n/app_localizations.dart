@@ -166,7 +166,6 @@ class AppLocalizations {
   // Map
   String get all => translate('all');
   String get offers => translate('offers');
-  String get ngoProjects => translate('ngoProjects');
   String get selectOpportunity => translate('selectOpportunity');
   String get locateFailed => translate('locateFailed');
 
@@ -273,7 +272,6 @@ class AppLocalizations {
   String get employment => translate('employment');
   String get training => translate('training');
   String get material => translate('material');
-  String get ngoProject => translate('ngoProject');
 
   // Legal
   String get faq => translate('faq');
@@ -286,7 +284,6 @@ class AppLocalizations {
   String get price => translate('price');
   String get free => translate('free');
   String get registerFree => translate('registerFree');
-  String get objective => translate('objective');
   String get materialMode => translate('materialMode');
   String get buy => translate('buy');
   String get rent => translate('rent');
@@ -314,7 +311,6 @@ class AppLocalizations {
   String get loginToPay => translate('loginToPay');
   String get openPaymentPage => translate('openPaymentPage');
   String get priceAdminFixed => translate('priceAdminFixed');
-  String get objectiveHint => translate('objectiveHint');
   String get freeAnnouncement => translate('freeAnnouncement');
   String get cardNoData => translate('cardNoData');
   String get amount => translate('amount');

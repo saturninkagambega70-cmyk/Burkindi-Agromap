@@ -596,13 +596,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   all.where((o) => o.type == OpportunityType.marche).length,
                 ).toString(),
               );
-              final projCtrl = TextEditingController(
-                text: ApiService.getStatValue(
-                  stats,
-                  'ong',
-                  all.where((o) => o.type == OpportunityType.ong).length,
-                ).toString(),
-              );
 
               return AlertDialog(
                 title: const Text('Stats du Tableau de Bord'),
@@ -614,7 +607,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       _buildStatField('Formations', trainCtrl),
                       _buildStatField('Matériel', equipCtrl),
                       _buildStatField('Marché', marketCtrl),
-                      _buildStatField('Projets', projCtrl),
                     ],
                   ),
                 ),

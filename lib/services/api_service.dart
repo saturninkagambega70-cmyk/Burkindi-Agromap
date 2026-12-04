@@ -192,7 +192,6 @@ class ApiService extends ChangeNotifier {
         'price': opp.price,
         'quantity': opp.quantity,
         'materialMode': opp.materialMode,
-        'objective': opp.objective,
         'requirements': opp.requirements,
         'skills': opp.skills,
         'icon': opp.icon,
@@ -754,7 +753,6 @@ class ApiService extends ChangeNotifier {
       'formation': 0,
       'materiel': 0,
       'marche': 0,
-      'ong': 0,
     };
     for (final opp in opportunities) {
       stats[opp.type.name] = (stats[opp.type.name] ?? 0) + 1;
