@@ -44,3 +44,6 @@
 -keepclasseswithmembers class * {
     public <init>(android.content.Context, android.util.AttributeSet, int);
 }
+
+# Play Core classes referenced by Flutter deferred components but not bundled.
+-dontwarn com.google.android.play.core.**

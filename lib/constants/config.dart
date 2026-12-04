@@ -3,8 +3,12 @@ class AppConfig {
   // Admin Configuration
   static const String adminEmail = 'admin@burkindiagro.bf';
 
-  // Backend API
-  static const String apiBaseUrl = 'http://127.0.0.1:3000/api';
+  // Backend API. Can be overridden at build time:
+  //   flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:3000/api',
+  );
 
   // Pagination
   static const int defaultPageSize = 10;

@@ -10,12 +10,10 @@ import '../models/payment.dart';
 import '../models/course.dart';
 import '../models/notification.dart';
 import '../models/paid_formation.dart';
+import '../constants/config.dart';
 
 class ApiService extends ChangeNotifier {
-  static const String _baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:3000/api',
-  );
+  static const String _baseUrl = AppConfig.apiBaseUrl;
 
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;

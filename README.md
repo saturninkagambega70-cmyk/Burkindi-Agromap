@@ -95,6 +95,33 @@ backend/
    npm start      # Production
    ```
 
+### Connecter l'APK au serveur
+
+Par défaut, l'application pointe vers `http://127.0.0.1:3000/api`. Sur un téléphone, `127.0.0.1` désigne le téléphone lui-même : un APK installé ne peut donc pas joindre le serveur du PC avec cette adresse.
+
+Indiquez l'adresse du serveur au moment de la compilation :
+
+```bash
+# Même Wi-Fi : détecte automatiquement l'IP du PC
+./scripts/build_apk.sh
+
+# URL explicite
+./scripts/build_apk.sh http://192.168.1.50:3000/api
+
+# Serveur public (recommandé pour distribuer l'application)
+./scripts/build_apk.sh https://api.mondomaine.com/api
+```
+
+L'APK est généré dans `build/app/outputs/flutter-apk/app-release.apk`.
+
+Pour un test en USB sans reconstruire l'APK, redirigez le port avec ADB :
+
+```bash
+adb reverse tcp:3000 tcp:3000
+```
+
+Cette redirection ne fonctionne que tant que le téléphone reste connecté en USB. Pour un test en Wi-Fi, vérifiez que `http://<ip-du-pc>:3000/api/health` s'ouvre depuis le navigateur du téléphone et autorisez le port 3000 dans le pare-feu.
+
 ## 💰 Règles métier et paiements
 
 - **Emplois et formations** : toujours gratuits, aucun salaire ni prix n'est affiché. L'utilisateur postule (ou s'inscrit gratuitement à une formation).
