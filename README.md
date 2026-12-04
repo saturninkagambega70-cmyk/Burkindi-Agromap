@@ -76,12 +76,56 @@ backend/
 
 ## 🔐 Configuration
 
-1. Copier `.env.example` vers `.env` et configurer les variables:
+> ⚠️ **Les fichiers `.env` ne sont pas inclus dans le dépôt** (ils sont ignorés par Git pour
+> ne pas publier de secrets). Après un `git clone`, vous **devez** créer `backend/.env`
+> sinon le serveur démarre mais **la création de compte et la connexion échouent** (HTTP 500).
+
+1. Créer `backend/.env` (le serveur lit ce fichier précisément, pas celui de la racine) :
+
+   ```bash
+   # Linux / macOS / Git Bash
+   cd backend
+   cat > .env <<EOF
+   PORT=3000
+   JWT_SECRET=$(openssl rand -hex 32)
+   JWT_EXPIRES_IN=7d
+   NODE_ENV=development
+   EOF
    ```
-   SUPABASE_URL=votre_url_supabase
-   SUPABASE_ANON_KEY=votre_clé_anonyme
-   JWT_SECRET=votre_secret_jwt
+
+   Sur **Windows (PowerShell)** :
+
+   ```powershell
+   cd backend
+   $secret = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+   @"
+   PORT=3000
+   JWT_SECRET=$secret
+   JWT_EXPIRES_IN=7d
+   NODE_ENV=development
+   "@ | Set-Content .env
    ```
+
+   Ou simplement copier le modèle et l'éditer :
+
+   ```bash
+   cd backend
+   cp ../.env.example .env
+   nano .env    # remplacez your_jwt_secret_here par un secret aléatoire
+   ```
+
+   Contenu minimal attendu dans `backend/.env` :
+
+   ```
+   PORT=3000
+   JWT_SECRET=un_secret_long_et_aleatoire_ici
+   JWT_EXPIRES_IN=7d
+   NODE_ENV=development
+   ```
+
+   Vérification : `cat backend/.env` doit afficher `JWT_SECRET=` suivi d'une valeur (le
+   fichier doit s'appeler `.env` et non `.env.txt`).
+
 2. Installer les dépendances backend:
    ```bash
    cd backend
@@ -93,6 +137,11 @@ backend/
    npm run dev    # Développement avec hot-reload
    # ou
    npm start      # Production
+   ```
+4. Vérifier que le serveur répond :
+   ```bash
+   curl http://127.0.0.1:3000/api/health
+   # → {"status":"ok", ...}
    ```
 
 ### Connecter l'APK au serveur
@@ -121,6 +170,35 @@ adb reverse tcp:3000 tcp:3000
 ```
 
 Cette redirection ne fonctionne que tant que le téléphone reste connecté en USB. Pour un test en Wi-Fi, vérifiez que `http://<ip-du-pc>:3000/api/health` s'ouvre depuis le navigateur du téléphone et autorisez le port 3000 dans le pare-feu.
+
+## 🐛 Dépannage : créer un compte / se connecter échoue
+
+| Symptôme | Cause | Solution |
+|---|---|---|
+| `500 Internal server error` à l'inscription ou à la connexion | Fichier `backend/.env` absent (non poussé sur Git) | Créer `backend/.env` avec `JWT_SECRET` — voir § Configuration |
+| Erreur réseau, timeout, « connection refused » | Serveur API pas lancé | `cd backend && npm install && npm run dev` |
+| `429 Too many login attempts` | Rate limiter : 10 tentatives / 15 min sur `/api/auth/*` | Attendre 15 min ou redémarrer le serveur |
+| `email-already-in-use` (409) | L'adresse est déjà inscrite | Se connecter à la place, ou utiliser une autre adresse |
+| Fonctionne sur PC, échoue sur téléphone | APK compilé avec `127.0.0.1` (désigne le téléphone lui-même) | Recompiler avec `./scripts/build_apk.sh` — voir § Connecter l'APK |
+| HTTP 429 sur toutes les requêtes | Limite globale : 100 requêtes / 15 min sur `/api/` | Attendre ou redémarrer le serveur |
+
+**Diagnostic rapide** — à lancer sur la machine du serveur :
+
+```bash
+# 1. Le serveur répond-il ?
+curl http://127.0.0.1:3000/api/health
+
+# 2. Le fichier de config est-il présent ?
+cat backend/.env | grep JWT_SECRET
+
+# 3. L'inscription fonctionne-t-elle ? (doit renvoyer 201, pas 500)
+curl -X POST http://127.0.0.1:3000/api/auth/signup \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Test","email":"test@example.com","password":"password123"}'
+```
+
+Si l'étape 3 renvoie `500`, le problème est presque toujours `backend/.env` manquant ou
+`JWT_SECRET` vide. Redémarrez le serveur après correction (`npm run dev`).
 
 ## 💰 Règles métier et paiements
 
