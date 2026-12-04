@@ -118,6 +118,8 @@ class AppLocalizations {
   String get fileNotUploaded => translate('fileNotUploaded');
   String get uploadError => translate('uploadError');
   String get imageUploaded => translate('imageUploaded');
+  String get googleFormLink => translate('googleFormLink');
+  String get fillApplicationForm => translate('fillApplicationForm');
 
   // Help
   String get howCanWeHelp => translate('howCanWeHelp');

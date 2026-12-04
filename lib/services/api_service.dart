@@ -200,6 +200,7 @@ class ApiService extends ChangeNotifier {
         'videoUrl': opp.videoUrl,
         'pdfUrl': opp.pdfUrl,
         'pptUrl': opp.pptUrl,
+        'googleFormUrl': opp.googleFormUrl,
         'phoneNumber': opp.phoneNumber,
         'whatsappNumber': opp.whatsappNumber,
       }),

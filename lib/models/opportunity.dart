@@ -25,6 +25,7 @@ class Opportunity {
   final String? videoUrl;
   final String? pdfUrl;
   final String? pptUrl;
+  final String? googleFormUrl;
   final String? phoneNumber;
   final String? whatsappNumber;
 
@@ -47,6 +48,7 @@ class Opportunity {
     this.videoUrl,
     this.pdfUrl,
     this.pptUrl,
+    this.googleFormUrl,
     this.phoneNumber,
     this.whatsappNumber,
   });
@@ -74,6 +76,17 @@ class Opportunity {
 
   String get defaultMaterialMode => canRent ? 'location' : 'achat';
 
+  /// Google Form URL, normalized so users can open it even if the admin
+  /// forgot to type "https://".
+  String? get normalizedGoogleFormUrl {
+    final value = googleFormUrl?.trim();
+    if (value == null || value.isEmpty) return null;
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    return 'https://$value';
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -94,6 +107,7 @@ class Opportunity {
       'video_url': videoUrl,
       'pdf_url': pdfUrl,
       'ppt_url': pptUrl,
+      'google_form_url': googleFormUrl,
       'phone_number': phoneNumber,
       'whatsapp_number': whatsappNumber,
     };
@@ -119,6 +133,7 @@ class Opportunity {
       videoUrl: map['video_url'] as String?,
       pdfUrl: map['pdf_url'] as String?,
       pptUrl: map['ppt_url'] as String?,
+      googleFormUrl: map['google_form_url'] as String?,
       phoneNumber: map['phone_number'] as String?,
       whatsappNumber: map['whatsapp_number'] as String?,
     );

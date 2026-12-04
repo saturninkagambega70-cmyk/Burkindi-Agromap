@@ -92,7 +92,7 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
     const {
       title, description, location, organization,
       requirements, skills, icon, latitude, longitude, imageUrl,
-      videoUrl, pdfUrl, pptUrl, phoneNumber, whatsappNumber
+      videoUrl, pdfUrl, pptUrl, googleFormUrl, phoneNumber, whatsappNumber
     } = req.body;
 
     if (!title || !description || !location || !organization || !req.body.type) {
@@ -114,6 +114,7 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
       icon: icon || '💼', latitude: latitude || null, longitude: longitude || null,
       image_url: imageUrl || null, video_url: videoUrl || null,
       pdf_url: pdfUrl || null, ppt_url: pptUrl || null,
+      google_form_url: googleFormUrl || null,
       phone_number: phoneNumber || null, whatsapp_number: whatsappNumber || null,
       created_by: req.user.id
     });
@@ -134,7 +135,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
     const {
       title, description, location, organization,
       requirements, skills, icon, latitude, longitude, imageUrl,
-      videoUrl, pdfUrl, pptUrl, phoneNumber, whatsappNumber
+      videoUrl, pdfUrl, pptUrl, googleFormUrl, phoneNumber, whatsappNumber
     } = req.body;
 
     const { data, error } = normalizeOpportunity(req.body, existing);
@@ -158,6 +159,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
       video_url: videoUrl !== undefined ? videoUrl : existing.video_url,
       pdf_url: pdfUrl !== undefined ? pdfUrl : existing.pdf_url,
       ppt_url: pptUrl !== undefined ? pptUrl : existing.ppt_url,
+      google_form_url: googleFormUrl !== undefined ? googleFormUrl : existing.google_form_url,
       phone_number: phoneNumber !== undefined ? phoneNumber : existing.phone_number,
       whatsapp_number: whatsappNumber !== undefined ? whatsappNumber : existing.whatsapp_number,
     }, req.params.id);

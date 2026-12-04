@@ -74,6 +74,7 @@ async function initDB() {
         video_url TEXT,
         pdf_url TEXT,
         ppt_url TEXT,
+        google_form_url TEXT,
         phone_number TEXT,
         whatsapp_number TEXT,
         created_by TEXT REFERENCES users(id),
@@ -221,6 +222,7 @@ async function initDB() {
   await ensureColumn('opportunities', 'price', 'REAL');
   await ensureColumn('opportunities', 'material_mode', "TEXT DEFAULT 'both'");
   await ensureColumn('opportunities', 'objective', 'TEXT');
+  await ensureColumn('opportunities', 'google_form_url', 'TEXT');
 
   console.log('✅ Database initialized');
 }
@@ -254,19 +256,19 @@ const queries = {
     [term, term, term, term]
   ),
   createOpportunity: (opp) => run(
-    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, objective, requirements, skills, icon, latitude, longitude, image_url, video_url, pdf_url, ppt_url, phone_number, whatsapp_number, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, objective, requirements, skills, icon, latitude, longitude, image_url, video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [opp.id, opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
      opp.material_mode, opp.objective, opp.requirements, opp.skills, opp.icon, opp.latitude,
-     opp.longitude, opp.image_url, opp.video_url, opp.pdf_url, opp.ppt_url, opp.phone_number,
-     opp.whatsapp_number, opp.created_by]
+     opp.longitude, opp.image_url, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
+     opp.phone_number, opp.whatsapp_number, opp.created_by]
   ),
   updateOpportunity: (opp, id) => run(
-    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, objective = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, video_url = ?, pdf_url = ?, ppt_url = ?, phone_number = ?, whatsapp_number = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, objective = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, video_url = ?, pdf_url = ?, ppt_url = ?, google_form_url = ?, phone_number = ?, whatsapp_number = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
      opp.material_mode, opp.objective, opp.requirements, opp.skills, opp.icon, opp.latitude,
-     opp.longitude, opp.image_url, opp.video_url, opp.pdf_url, opp.ppt_url, opp.phone_number,
-     opp.whatsapp_number, id]
+     opp.longitude, opp.image_url, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
+     opp.phone_number, opp.whatsapp_number, id]
   ),
   deleteOpportunity: (id) => run('DELETE FROM opportunities WHERE id = ?', [id]),
 

@@ -31,6 +31,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
   late TextEditingController _videoController;
   late TextEditingController _pdfController;
   late TextEditingController _pptController;
+  late TextEditingController _googleFormController;
   late TextEditingController _iconController;
   late TextEditingController _latController;
   late TextEditingController _lngController;
@@ -75,6 +76,9 @@ class _OpportunityFormState extends State<OpportunityForm> {
     );
     _pdfController = TextEditingController(text: widget.opportunity?.pdfUrl);
     _pptController = TextEditingController(text: widget.opportunity?.pptUrl);
+    _googleFormController = TextEditingController(
+      text: widget.opportunity?.googleFormUrl,
+    );
     _iconController = TextEditingController(
       text: widget.opportunity?.icon ?? '💼',
     );
@@ -109,6 +113,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
     _videoController.dispose();
     _pdfController.dispose();
     _pptController.dispose();
+    _googleFormController.dispose();
     _iconController.dispose();
     _latController.dispose();
     _lngController.dispose();
@@ -148,6 +153,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
         videoUrl: _videoController.text,
         pdfUrl: _pdfController.text,
         pptUrl: _pptController.text,
+        googleFormUrl: _googleFormController.text,
       );
 
       if (widget.opportunity == null) {
@@ -171,6 +177,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
           'videoUrl': newOpp.videoUrl,
           'pdfUrl': newOpp.pdfUrl,
           'pptUrl': newOpp.pptUrl,
+          'googleFormUrl': newOpp.googleFormUrl,
           'phoneNumber': newOpp.phoneNumber,
           'whatsappNumber': newOpp.whatsappNumber,
         });
@@ -452,13 +459,14 @@ class _OpportunityFormState extends State<OpportunityForm> {
                 fieldType: 'image',
                 onPick: () => _pickAndUpload('image', _imageController),
               ),
-              _buildMediaField(
-                l10n.videoLink,
-                _videoController,
-                Icons.video_library,
-                fieldType: 'video',
-                onPick: () => _pickAndUpload('video', _videoController),
-              ),
+              if (_selectedType != OpportunityType.emploi)
+                _buildMediaField(
+                  l10n.videoLink,
+                  _videoController,
+                  Icons.video_library,
+                  fieldType: 'video',
+                  onPick: () => _pickAndUpload('video', _videoController),
+                ),
               _buildMediaField(
                 l10n.pdfLink,
                 _pdfController,
@@ -466,13 +474,21 @@ class _OpportunityFormState extends State<OpportunityForm> {
                 fieldType: 'pdf',
                 onPick: () => _pickAndUpload('pdf', _pdfController),
               ),
-              _buildMediaField(
-                l10n.pptLink,
-                _pptController,
-                Icons.present_to_all,
-                fieldType: 'ppt',
-                onPick: () => _pickAndUpload('ppt', _pptController),
-              ),
+              if (_selectedType != OpportunityType.emploi)
+                _buildMediaField(
+                  l10n.pptLink,
+                  _pptController,
+                  Icons.present_to_all,
+                  fieldType: 'ppt',
+                  onPick: () => _pickAndUpload('ppt', _pptController),
+                ),
+              if (_selectedType == OpportunityType.emploi)
+                _buildMediaField(
+                  l10n.googleFormLink,
+                  _googleFormController,
+                  Icons.assignment,
+                  fieldType: 'googleform',
+                ),
               const SizedBox(height: 32),
               CustomButton(
                 text: l10n.save,

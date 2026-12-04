@@ -27,6 +27,78 @@ class _DetailScreenState extends State<DetailScreen> {
     _loadBookmarkStatus();
   }
 
+  Future<void> _openGoogleForm(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Impossible d\'ouvrir le formulaire: $url'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Widget _buildApplicationAction(Opportunity opp, AppLocalizations l10n) {
+    final formUrl = opp.type == OpportunityType.emploi
+        ? opp.normalizedGoogleFormUrl
+        : null;
+
+    if (formUrl != null) {
+      return CustomButton(
+        text: l10n.fillApplicationForm,
+        type: ButtonType.primary,
+        isFullWidth: true,
+        icon: Icons.assignment,
+        onPressed: () => _openGoogleForm(formUrl),
+      );
+    }
+
+    return CustomButton(
+      text: opp.type == OpportunityType.formation
+          ? l10n.registerFree
+          : l10n.apply,
+      type: ButtonType.primary,
+      isFullWidth: true,
+      icon: Icons.send,
+      onPressed: () async {
+        final user = ApiService().currentUser;
+        if (user == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(l10n.loginToApply),
+              backgroundColor: AppColors.error,
+            ),
+          );
+          return;
+        }
+
+        try {
+          await ApiService().applyToTraining(user, opp);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(l10n.applySuccess),
+                backgroundColor: AppColors.success,
+              ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(l10n.applyError),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+        }
+      },
+    );
+  }
+
   void _openPayment(Opportunity opp, String mode, AppLocalizations l10n) {
     final user = ApiService().currentUser;
     if (user == null) {
@@ -364,16 +436,24 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                       const SizedBox(height: 24),
                     ],
-                    if (opp.videoUrl != null && opp.videoUrl!.isNotEmpty ||
-                        opp.pdfUrl != null && opp.pdfUrl!.isNotEmpty ||
-                        opp.pptUrl != null && opp.pptUrl!.isNotEmpty) ...[
+                    if ((opp.type != OpportunityType.emploi &&
+                            opp.videoUrl != null &&
+                            opp.videoUrl!.isNotEmpty) ||
+                        (opp.pdfUrl != null && opp.pdfUrl!.isNotEmpty) ||
+                        (opp.type != OpportunityType.emploi &&
+                            opp.pptUrl != null &&
+                            opp.pptUrl!.isNotEmpty)) ...[
                       Text(l10n.documentsTutorials, style: AppTextStyles.h3),
                       const SizedBox(height: 12),
-                      if (opp.videoUrl != null && opp.videoUrl!.isNotEmpty)
+                      if (opp.type != OpportunityType.emploi &&
+                          opp.videoUrl != null &&
+                          opp.videoUrl!.isNotEmpty)
                         _buildAttachmentTile(Icons.play_circle_fill, l10n.watchVideo, AppColors.error, opp.videoUrl),
                       if (opp.pdfUrl != null && opp.pdfUrl!.isNotEmpty)
                         _buildAttachmentTile(Icons.picture_as_pdf, l10n.openPdf, AppColors.primaryDark, opp.pdfUrl),
-                      if (opp.pptUrl != null && opp.pptUrl!.isNotEmpty)
+                      if (opp.type != OpportunityType.emploi &&
+                          opp.pptUrl != null &&
+                          opp.pptUrl!.isNotEmpty)
                         _buildAttachmentTile(Icons.present_to_all, l10n.viewPresentation, AppColors.info, opp.pptUrl),
                       const SizedBox(height: 24),
                     ],
@@ -416,47 +496,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         ),
                     ],
                   )
-              : CustomButton(
-                  text: opp.type == OpportunityType.formation
-                      ? l10n.registerFree
-                      : l10n.apply,
-                  type: ButtonType.primary,
-                  isFullWidth: true,
-                  icon: Icons.send,
-                  onPressed: () async {
-                    final user = ApiService().currentUser;
-                    if (user == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(l10n.loginToApply),
-                          backgroundColor: AppColors.error,
-                        ),
-                      );
-                      return;
-                    }
-
-                    try {
-                      await ApiService().applyToTraining(user, opp);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(l10n.applySuccess),
-                            backgroundColor: AppColors.success,
-                          ),
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(l10n.applyError),
-                            backgroundColor: AppColors.error,
-                          ),
-                        );
-                      }
-                    }
-                  },
-                ),
+              : _buildApplicationAction(opp, l10n),
             ),
           ],
         ),

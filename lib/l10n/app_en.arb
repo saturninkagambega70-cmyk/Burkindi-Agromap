@@ -195,6 +195,8 @@
   "fileNotUploaded": "File not uploaded.",
   "uploadError": "Upload error",
   "imageUploaded": "Photo updated successfully",
+  "googleFormLink": "Google Form link (application)",
+  "fillApplicationForm": "Fill in the application form",
   "price": "Price",
   "free": "Free",
   "registerFree": "Register for free",
