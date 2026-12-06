@@ -25,7 +25,6 @@ class FormationPaymentScreen extends StatefulWidget {
 
 class _FormationPaymentScreenState extends State<FormationPaymentScreen> {
   PaymentMethod _method = PaymentMethod.orangeMoney;
-  bool _isDemo = true;
   bool _isLoading = false;
   final TextEditingController _phoneController = TextEditingController();
 
@@ -34,8 +33,7 @@ class _FormationPaymentScreenState extends State<FormationPaymentScreen> {
   double get _amount =>
       (_isPdf ? widget.formation.pdfPrice : widget.formation.videoPrice) ?? 0;
 
-  String get _accessLabel =>
-      _isPdf ? 'PDF' : 'Vidéo';
+  String get _accessLabel => _isPdf ? 'PDF' : 'Vidéo';
 
   @override
   void initState() {
@@ -44,9 +42,6 @@ class _FormationPaymentScreenState extends State<FormationPaymentScreen> {
     if (phone != null && phone.isNotEmpty) {
       _phoneController.text = phone;
     }
-    ApiService().isDemoPayment().then((value) {
-      if (mounted) setState(() => _isDemo = value);
-    });
   }
 
   @override
@@ -128,15 +123,6 @@ class _FormationPaymentScreenState extends State<FormationPaymentScreen> {
               _receiptRow(l10n.amount, purchase.formattedAmount),
               _receiptRow(l10n.paymentMethod, purchase.method.displayName),
               _receiptRow(l10n.paymentStatus, purchase.status.displayName),
-              if (_isDemo) ...[
-                const SizedBox(height: 12),
-                Text(
-                  l10n.paymentDemoNotice,
-                  style: AppTextStyles.caption.copyWith(
-                    color: AppColors.warning,
-                  ),
-                ),
-              ],
               if (purchase.checkoutUrl != null &&
                   purchase.checkoutUrl!.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -252,36 +238,11 @@ class _FormationPaymentScreenState extends State<FormationPaymentScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: (_isDemo ? AppColors.warning : AppColors.info)
-                    .withAlpha(26),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: _isDemo ? AppColors.warning : AppColors.info,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _isDemo
-                          ? l10n.paymentDemoNotice
-                          : l10n.paymentLiveNotice,
-                      style: AppTextStyles.caption,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Text(l10n.paymentMethod, style: AppTextStyles.h3),
             const SizedBox(height: 8),
-            for (final method in PaymentMethod.values)
+            for (final method in PaymentMethod.values
+                .where((m) => m.isMobileMoney))
               Card(
                 elevation: 0,
                 margin: const EdgeInsets.only(bottom: 8),
@@ -299,26 +260,21 @@ class _FormationPaymentScreenState extends State<FormationPaymentScreen> {
                   },
                 ),
               ),
-            if (_method.isMobileMoney) ...[
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  labelText: l10n.paymentPhone,
-                  hintText: l10n.paymentPhoneHint,
-                  prefixIcon: const Icon(Icons.phone),
-                  filled: true,
-                  fillColor: AppColors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: l10n.paymentPhone,
+                hintText: l10n.paymentPhoneHint,
+                prefixIcon: const Icon(Icons.phone),
+                filled: true,
+                fillColor: AppColors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
-            ] else ...[
-              const SizedBox(height: 8),
-              Text(l10n.cardNoData, style: AppTextStyles.caption),
-            ],
+            ),
             const SizedBox(height: 24),
             CustomButton(
               text: '${l10n.pay} ${_amount.toStringAsFixed(0)} FCFA',

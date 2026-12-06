@@ -259,12 +259,11 @@ class _VideoFormDialogState extends State<_VideoFormDialog> {
   Future<void> _upload() async {
     final l10n = AppLocalizations.of(context)!;
     try {
-      final files = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['mp4', 'webm', 'mov'],
       );
-      if (files.isEmpty) return;
-      final file = files.single;
+      if (file == null) return;
       setState(() => _uploading = true);
       final Uint8List bytes = await file.readAsBytes();
       final url = await ApiService().uploadPrivateFile(bytes, file.name);

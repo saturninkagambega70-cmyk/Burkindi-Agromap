@@ -8,6 +8,7 @@ import '../../models/paid_formation.dart';
 import '../../services/api_service.dart';
 import '../../widgets/custom_button.dart';
 import 'formation_payment_screen.dart';
+import 'formation_quiz_screen.dart';
 
 /// Détail d'une formation premium : résumé PDF gratuit ou première vidéo
 /// gratuite, puis achat séparé de l'accès complet.
@@ -147,6 +148,24 @@ class _PaidFormationDetailScreenState extends State<PaidFormationDetailScreen> {
           formation.isPdf ? l10n.pdfFormat : l10n.videoFormat,
         ),
         backgroundColor: AppColors.white,
+        actions: [
+          if (formation.hasAccess)
+            IconButton(
+              icon: const Icon(Icons.quiz_outlined),
+              tooltip: 'Quiz / Certificat',
+              onPressed: () {
+                Navigator.push<void>(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => FormationQuizScreen(
+                      formationId: formation.id,
+                      formationTitle: formation.title,
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -268,6 +287,27 @@ class _PaidFormationDetailScreenState extends State<PaidFormationDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      if (formation.hasAccess) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.push<void>(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) => FormationQuizScreen(
+                                    formationId: formation.id,
+                                    formationTitle: formation.title,
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.quiz_outlined),
+                            label: const Text('Quiz / Certificat'),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       Text(formation.title, style: AppTextStyles.h2),
                       const SizedBox(height: 8),
                       Text(

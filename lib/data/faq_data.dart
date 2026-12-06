@@ -11,8 +11,8 @@ class FAQData {
       answer: 'Connectez-vous, trouvez l\'offre qui vous intéresse et cliquez sur "Postuler" (ou "S\'inscrire gratuitement" pour une formation). Les emplois et les formations sont gratuits.',
     ),
     FAQItem(
-      question: 'Comment acheter ou louer du matériel ?',
-      answer: 'Ouvrez l\'annonce de matériel, choisissez "Acheter" ou "Louer", puis payez avec Orange Money, Moov Money ou une carte bancaire. Le prix est fixé par l\'administrateur.',
+      question: 'Comment acheter du matériel ou un produit du marché ?',
+      answer: 'Ouvrez l\'annonce (Marché ou Matériel), vérifiez le prix et la quantité, puis cliquez sur "Acheter" et payez avec Orange Money, Moov Money ou Wave. Le prix est fixé par l\'administrateur.',
     ),
     FAQItem(
       question: 'Comment ajouter une offre en favoris ?',
@@ -24,7 +24,7 @@ class FAQData {
     ),
     FAQItem(
       question: 'L\'application est-elle gratuite ?',
-      answer: 'Oui, pour les emplois et les formations. Seul le matériel est payant (achat ou location), au prix fixé par l\'administrateur et payable par Orange Money, Moov Money ou carte bancaire.',
+      answer: 'Oui, pour les emplois et les formations. Seul le matériel et le marché sont payants (achat uniquement), au prix fixé par l\'administrateur et payable par Orange Money, Moov Money ou Wave.',
     ),
   ];
 }

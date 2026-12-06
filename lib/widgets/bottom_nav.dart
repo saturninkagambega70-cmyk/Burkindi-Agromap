@@ -53,7 +53,7 @@ class BottomNav extends StatelessWidget {
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.school),
-            label: l10n.trainings,
+            label: 'Formations en ligne',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.agriculture),

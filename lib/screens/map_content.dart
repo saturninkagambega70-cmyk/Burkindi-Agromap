@@ -3,7 +3,6 @@ import '../constants/colors.dart';
 import '../constants/text_styles.dart';
 import '../services/api_service.dart';
 import '../models/opportunity.dart';
-import '../widgets/opportunity_card.dart';
 import 'detail_screen.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -161,35 +160,30 @@ class _MapScreenContentState extends State<MapScreenContent> {
                   ),
                 ),
               ),
-              // Map View
+              // Map View — plein écran, occupe tout l'espace disponible
               Expanded(
-                flex: 3,
-                child: Container(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.grayLightest,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(20),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Stack(
+                child: Stack(
                       children: [
                         FlutterMap(
                           mapController: _mapController,
                           options: MapOptions(
-                            initialCenter: const LatLng(12.2383, -1.5616),
-                            initialZoom: 7.0,
-                            cameraConstraint: CameraConstraint.contain(
+                            // Centre géographique du Burkina Faso
+                            initialCenter: const LatLng(12.3, -1.5),
+                            // Affiche tout le Burkina Faso à l'ouverture,
+                            // quel que soit l'écran (zoom adapté automatiquement)
+                            initialCameraFit: CameraFit.bounds(
+                              bounds: LatLngBounds(
+                                const LatLng(9.3, -5.6),
+                                const LatLng(15.1, 2.5),
+                              ),
+                              padding: const EdgeInsets.all(16),
+                              minZoom: 6,
+                            ),
+                            // Interdit de zoomer au-delà de la vue "pays entier"
+                            minZoom: 6,
+                            // Verrouille la caméra : le centre ne peut jamais
+                            // quitter le Burkina Faso (impossible de s'égarer)
+                            cameraConstraint: CameraConstraint.containCenter(
                               bounds: LatLngBounds(
                                 const LatLng(9.3, -5.6),
                                 const LatLng(15.1, 2.5),
@@ -273,46 +267,6 @@ class _MapScreenContentState extends State<MapScreenContent> {
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ),
-              // Opportunities List
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(l10n.selectOpportunity, style: AppTextStyles.h3),
-                    Text(
-                      '${filtered.length}',
-                      style: AppTextStyles.h3.copyWith(
-                        color: AppColors.primaryLight,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final opp = filtered[index];
-                    return OpportunityCard(
-                      opportunity: opp,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<dynamic>(
-                            builder: (context) =>
-                                DetailScreen(opportunity: opp),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
               ),
             ],
           );

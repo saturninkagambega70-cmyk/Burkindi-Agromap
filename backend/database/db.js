@@ -2,7 +2,7 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const bcrypt = require('bcryptjs');
 
-const dbPath = path.join(__dirname, '..', 'agromap.db');
+const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'agromap.db');
 const db = new sqlite3.Database(dbPath);
 
 // Enable WAL mode and foreign keys
@@ -253,9 +253,67 @@ async function initDB() {
       CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
       CREATE INDEX IF NOT EXISTS idx_payments_opportunity_id ON payments(opportunity_id);
       CREATE INDEX IF NOT EXISTS idx_paid_formations_format ON paid_formations(format);
+      -- Chapitres / leçons / quiz pour les formations premium (PDF ou Vidéo)
+      CREATE TABLE IF NOT EXISTS formation_chapters (
+        id TEXT PRIMARY KEY,
+        formation_id TEXT NOT NULL REFERENCES paid_formations(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        order_index INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS formation_lessons (
+        id TEXT PRIMARY KEY,
+        chapter_id TEXT NOT NULL REFERENCES formation_chapters(id) ON DELETE CASCADE,
+        formation_id TEXT NOT NULL REFERENCES paid_formations(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        description TEXT,
+        order_index INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS formation_lesson_questions (
+        id TEXT PRIMARY KEY,
+        lesson_id TEXT NOT NULL REFERENCES formation_lessons(id) ON DELETE CASCADE,
+        formation_id TEXT NOT NULL REFERENCES paid_formations(id) ON DELETE CASCADE,
+        question TEXT NOT NULL,
+        options TEXT NOT NULL, -- JSON array
+        correct_index INTEGER NOT NULL,
+        explanation TEXT,
+        order_index INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS formation_lesson_progress (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        formation_id TEXT NOT NULL REFERENCES paid_formations(id) ON DELETE CASCADE,
+        lesson_id TEXT NOT NULL REFERENCES formation_lessons(id) ON DELETE CASCADE,
+        score INTEGER NOT NULL DEFAULT 0,
+        total INTEGER NOT NULL DEFAULT 0,
+        passed INTEGER NOT NULL DEFAULT 0,
+        completed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, lesson_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS formation_certificates (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        formation_id TEXT NOT NULL REFERENCES paid_formations(id) ON DELETE CASCADE,
+        certificate_number TEXT NOT NULL UNIQUE,
+        issued_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, formation_id)
+      );
+
       CREATE INDEX IF NOT EXISTS idx_paid_formation_videos_formation ON paid_formation_videos(formation_id);
       CREATE INDEX IF NOT EXISTS idx_formation_purchases_user ON formation_purchases(user_id);
       CREATE INDEX IF NOT EXISTS idx_formation_purchases_formation ON formation_purchases(formation_id);
+      CREATE INDEX IF NOT EXISTS idx_formation_chapters_formation ON formation_chapters(formation_id, order_index);
+      CREATE INDEX IF NOT EXISTS idx_formation_lessons_chapter ON formation_lessons(chapter_id, order_index);
+      CREATE INDEX IF NOT EXISTS idx_formation_lessons_formation ON formation_lessons(formation_id);
+      CREATE INDEX IF NOT EXISTS idx_formation_questions_lesson ON formation_lesson_questions(lesson_id, order_index);
+      CREATE INDEX IF NOT EXISTS idx_formation_progress_user ON formation_lesson_progress(user_id, formation_id);
+      CREATE INDEX IF NOT EXISTS idx_formation_certificates_user ON formation_certificates(user_id);
       CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications(user_id);
       CREATE INDEX IF NOT EXISTS idx_lessons_course ON lessons(course_id, order_index);
       CREATE INDEX IF NOT EXISTS idx_quizzes_lesson ON quizzes(lesson_id, order_index);

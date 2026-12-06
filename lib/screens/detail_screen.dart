@@ -31,12 +31,21 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<void> _openGoogleForm(String url) async {
     final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (mounted) {
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Impossible d\'ouvrir le formulaire: $url'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Impossible d\'ouvrir le formulaire: $url'),
+          content: Text('Impossible d\'ouvrir le formulaire: $e'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -50,7 +59,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
     if (formUrl != null) {
       return CustomButton(
-        text: l10n.fillApplicationForm,
+        text: 'Remplir le formulaire',
         type: ButtonType.primary,
         isFullWidth: true,
         icon: Icons.assignment,
@@ -259,9 +268,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       _InfoRow(
                         icon: Icons.payments,
                         label: l10n.price,
-                        value: opp.canBuy && opp.canRent
-                            ? '${opp.formattedPrice} · ${l10n.both}'
-                            : '${opp.formattedPrice} · ${opp.canBuy ? l10n.buy : l10n.rent}',
+                        value: '${opp.formattedPrice} · ${l10n.buy}',
                       ),
                     if (opp.isPayable)
                       _InfoRow(
@@ -604,37 +611,19 @@ class _DetailScreenState extends State<DetailScreen> {
                           onPressed: null,
                         )
                       else ...[
-                        if (opp.canBuy)
-                          CustomButton(
-                            text:
-                                '${l10n.buy} · ${_formatAmount(_totalPrice)}${_quantity > 1 ? ' ($_quantity)' : ''}',
-                            type: ButtonType.primary,
-                            isFullWidth: true,
-                            icon: Icons.shopping_cart,
-                            onPressed: () => _openPayment(
-                              opp,
-                              'achat',
-                              l10n,
-                              quantity: _quantity,
-                            ),
+                        CustomButton(
+                          text:
+                              '${l10n.buy} · ${_formatAmount(_totalPrice)}${_quantity > 1 ? ' ($_quantity)' : ''}',
+                          type: ButtonType.primary,
+                          isFullWidth: true,
+                          icon: Icons.shopping_cart,
+                          onPressed: () => _openPayment(
+                            opp,
+                            'achat',
+                            l10n,
+                            quantity: _quantity,
                           ),
-                        if (opp.canBuy && opp.canRent) const SizedBox(height: 8),
-                        if (opp.canRent)
-                          CustomButton(
-                            text:
-                                '${l10n.rent} · ${_formatAmount(_totalPrice)}',
-                            type: opp.canBuy
-                                ? ButtonType.secondary
-                                : ButtonType.primary,
-                            isFullWidth: true,
-                            icon: Icons.calendar_month,
-                            onPressed: () => _openPayment(
-                              opp,
-                              'location',
-                              l10n,
-                              quantity: _quantity,
-                            ),
-                          ),
+                        ),
                       ],
                     ],
                   )
@@ -658,8 +647,18 @@ class _DetailScreenState extends State<DetailScreen> {
         onTap: () async {
           if (url != null && url.isNotEmpty) {
             final uri = Uri.parse(ApiService().absoluteUrl(url));
-            if (await canLaunchUrl(uri)) {
-              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            try {
+              final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+              if (!ok && mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Impossible d\'ouvrir: $url'), backgroundColor: AppColors.error),
+                );
+              }
+            } catch (e) {
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Impossible d\'ouvrir: $e'), backgroundColor: AppColors.error),
+              );
             }
           }
         },

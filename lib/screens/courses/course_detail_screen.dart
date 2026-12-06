@@ -7,6 +7,7 @@ import '../../widgets/custom_button.dart';
 import '../../l10n/app_localizations.dart';
 import 'lesson_quiz_screen.dart';
 import 'certificate_screen.dart';
+import 'certificates_screen.dart';
 
 /// Détail d'une formation : informations, leçons avec quiz, inscription et certificat.
 class CourseDetailScreen extends StatefulWidget {
@@ -125,13 +126,36 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 )
               : CustomButton(
                   text: _enrollment!.status == 'completed'
-                      ? l10n.courseCompleted
+                      ? l10n.certificateDownload
                       : (widget.course.lessonsCount > 1 ||
                               _enrollment!.lessonsCount > 1 ||
                               _enrollment!.completedLessons > 0)
                       ? l10n.courseContinue
                       : l10n.courseStart,
                   onPressed: () async {
+                    if (_enrollment!.status == 'completed') {
+                      final certId = _enrollment!.certificateId;
+                      if (certId != null && certId.isNotEmpty) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<dynamic>(
+                            builder: (context) => CertificateScreen(
+                              certificateId: certId,
+                              courseTitle: widget.course.title,
+                              userName: '',
+                            ),
+                          ),
+                        );
+                      } else {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<dynamic>(
+                            builder: (context) => const CertificatesScreen(),
+                          ),
+                        );
+                      }
+                      return;
+                    }
                     if (_detail == null) return;
                     final next = _detail!.lessons.firstWhere(
                       (l) => !l.completed,
@@ -209,6 +233,76 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Text(course.description, style: AppTextStyles.body),
         ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.success.withAlpha(20),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.success.withAlpha(60)),
+            ),
+            child: Row(
+              children: const [
+                Icon(Icons.workspace_premium, color: AppColors.success),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Un certificat est délivré à la fin de la formation (leçons + quiz validés).',
+                    style: TextStyle(color: AppColors.primaryDark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_enrollment != null) ...[
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Progression', style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.bold)),
+                    Text(
+                      '${_enrollment!.completedLessons}/${_enrollment!.lessonsCount} leçons',
+                      style: AppTextStyles.caption,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: _enrollment!.lessonsCount == 0
+                        ? 0
+                        : _enrollment!.completedLessons / _enrollment!.lessonsCount,
+                    minHeight: 8,
+                    backgroundColor: AppColors.grayLight,
+                    color: _enrollment!.status == 'completed'
+                        ? AppColors.success
+                        : AppColors.primaryMedium,
+                  ),
+                ),
+                if (_enrollment!.status == 'completed')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: const [
+                        Icon(Icons.verified, color: AppColors.success, size: 18),
+                        SizedBox(width: 6),
+                        Expanded(child: Text('Formation terminée — certificat disponible.', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w600))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
         Text(l10n.programsAvailable, style: AppTextStyles.h3),
         const SizedBox(height: 8),

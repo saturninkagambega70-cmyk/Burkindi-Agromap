@@ -11,6 +11,7 @@ import 'login_screen.dart';
 import 'settings_pages.dart';
 import 'help_screen.dart';
 import 'notifications_screen.dart';
+import 'courses/certificates_screen.dart';
 import '../providers/auth_provider.dart';
 import '../l10n/app_localizations.dart';
 
@@ -30,6 +31,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late TextEditingController _avatarController;
   String? _avatarPreviewUrl;
   bool _isLoading = false;
+  bool _hasCertificates = false;
 
   @override
   void initState() {
@@ -40,6 +42,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _phoneController = TextEditingController(text: user?.phone ?? '');
     _locationController = TextEditingController(text: user?.location ?? '');
     _avatarController = TextEditingController(text: user?.avatarUrl ?? '');
+    _loadCertificates();
+  }
+
+  Future<void> _loadCertificates() async {
+    try {
+      final certs = await ApiService().getMyCertificates();
+      if (!mounted) return;
+      setState(() => _hasCertificates = certs.isNotEmpty);
+    } catch (_) {
+      // Silencieux : on masque simplement l'entrée si indisponible.
+    }
   }
 
   @override
@@ -65,6 +78,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         final bytes = await image.readAsBytes();
         final url = await ApiService().uploadFile(bytes, image.name);
         if (!mounted) return;
+
+        // Sauvegarde automatique pour que la photo soit conservée
+        // (évite le cas où l'utilisateur oublie "Enregistrer").
+        await ref.read(authProvider.notifier).updateProfile(
+              avatarUrl: url,
+            );
+
+        if (!mounted) return;
         setState(() {
           _avatarController.text = url;
           _avatarPreviewUrl = url;
@@ -73,7 +94,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.imageUploaded),
+            content: Text(l10n.profileUpdated),
             backgroundColor: AppColors.success,
           ),
         );
@@ -221,23 +242,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 )
                               : null,
                     ),
-                    if (_isEditing)
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: _pickAndUploadImage,
-                          child: CircleAvatar(
-                            radius: 18,
-                            backgroundColor: AppColors.primaryDark,
-                            child: const Icon(
-                              Icons.camera_alt,
-                              size: 18,
-                              color: AppColors.white,
-                            ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: GestureDetector(
+                        onTap: _isLoading ? null : _pickAndUploadImage,
+                        child: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: AppColors.primaryDark,
+                          child: const Icon(
+                            Icons.camera_alt,
+                            size: 18,
+                            color: AppColors.white,
                           ),
                         ),
                       ),
+                    ),
                   ],
                 );
               },
@@ -294,16 +314,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                   ),
-                  _buildSettingsTile(
-                    Icons.notifications_outlined,
-                    l10n.notifications,
-                    () => Navigator.push(
-                      context,
-                      MaterialPageRoute<dynamic>(
-                        builder: (context) => const NotificationSettingsPage(),
+                  if (_hasCertificates)
+                    _buildSettingsTile(
+                      Icons.workspace_premium_outlined,
+                      l10n.myCertificates,
+                      () => Navigator.push(
+                        context,
+                        MaterialPageRoute<dynamic>(
+                          builder: (context) => const CertificatesScreen(),
+                        ),
                       ),
                     ),
-                  ),
                   _buildSettingsTile(
                     Icons.language_outlined,
                     l10n.language,

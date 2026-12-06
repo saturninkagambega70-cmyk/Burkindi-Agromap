@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../constants/colors.dart';
 import '../../constants/text_styles.dart';
 import '../../services/api_service.dart';
@@ -66,21 +68,24 @@ class _CertificateScreenState extends State<CertificateScreen> {
         );
         return;
       }
-      final fileName = 'certificat-${widget.certificateId}.pdf';
-      final file = File('${Directory.systemTemp.path}/$fileName');
-      await file.writeAsBytes(bytes);
+      final dir = await getApplicationDocumentsDirectory();
+      final safe = (_certificateNumber ?? widget.certificateId)
+          .replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final file = File('${dir.path}/certificat-$safe.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+      await OpenFilex.open(file.path);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Certificat téléchargé !'),
+        SnackBar(
+          content: Text('Certificat enregistré : ${file.path}'),
           backgroundColor: AppColors.success,
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Erreur lors du téléchargement du certificat'),
+        SnackBar(
+          content: Text('Erreur lors du téléchargement du certificat: $e'),
           backgroundColor: AppColors.error,
         ),
       );

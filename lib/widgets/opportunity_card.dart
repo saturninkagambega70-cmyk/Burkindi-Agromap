@@ -18,11 +18,6 @@ class OpportunityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final modeLabel = opportunity.canBuy && opportunity.canRent
-        ? l10n?.both ?? ''
-        : opportunity.canBuy
-            ? l10n?.buy ?? ''
-            : l10n?.rent ?? '';
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -117,7 +112,7 @@ class OpportunityCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            '${opportunity.formattedPrice} · $modeLabel',
+                            '${opportunity.formattedPrice} · ${l10n?.buy ?? ''}',
                             style: AppTextStyles.caption.copyWith(
                               color: AppColors.success,
                               fontWeight: FontWeight.w600,

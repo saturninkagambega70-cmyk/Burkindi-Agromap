@@ -3,8 +3,10 @@ class AppConfig {
   // Admin Configuration
   static const String adminEmail = 'admin@burkindiagro.bf';
 
-  // Backend API. Can be overridden at build time:
+  // Backend API (surchargeable au build/run, sans modifier le code) :
+  //   flutter run  --dart-define=API_BASE_URL=http://192.168.X.X:3000/api
   //   flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api
+  // Défaut = localhost (émulateur / PC). Sur un téléphone physique, passer l'IP LAN du PC.
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://127.0.0.1:3000/api',

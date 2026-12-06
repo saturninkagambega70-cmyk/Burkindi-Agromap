@@ -30,7 +30,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
   PaymentMethod _method = PaymentMethod.orangeMoney;
   late String _mode;
   late int _quantity;
-  bool _isDemo = true;
   bool _isLoading = false;
 
   final TextEditingController _phoneController = TextEditingController();
@@ -49,9 +48,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (phone != null && phone.isNotEmpty) {
       _phoneController.text = phone;
     }
-    ApiService().isDemoPayment().then((value) {
-      if (mounted) setState(() => _isDemo = value);
-    });
   }
 
   @override
@@ -128,13 +124,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 _receiptRow(l10n.quantity, '${payment.quantity}'),
               _receiptRow(l10n.paymentMethod, payment.method.displayName),
               _receiptRow(l10n.paymentStatus, payment.status.displayName),
-              if (_isDemo) ...[
-                const SizedBox(height: 12),
-                Text(
-                  l10n.paymentDemoNotice,
-                  style: AppTextStyles.caption.copyWith(color: AppColors.warning),
-                ),
-              ],
               if (payment.checkoutUrl != null && payment.checkoutUrl!.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 TextButton.icon(
@@ -183,7 +172,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final opp = widget.opportunity;
-    final canChooseMode = opp.canBuy && opp.canRent;
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -196,36 +184,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _summaryCard(opp, l10n, canChooseMode),
+            _summaryCard(opp, l10n),
             const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: (_isDemo ? AppColors.warning : AppColors.info).withAlpha(26),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: _isDemo ? AppColors.warning : AppColors.info,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _isDemo
-                          ? l10n.paymentDemoNotice
-                          : l10n.paymentLiveNotice,
-                      style: AppTextStyles.caption,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Text(l10n.paymentMethod, style: AppTextStyles.h3),
             const SizedBox(height: 8),
-            for (final method in PaymentMethod.values)
+            for (final method in PaymentMethod.values.where((m) => m.isMobileMoney))
               Card(
                 elevation: 0,
                 margin: const EdgeInsets.only(bottom: 8),
@@ -259,9 +223,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   ),
                 ),
               ),
-            ] else ...[
-              const SizedBox(height: 8),
-              Text(l10n.cardNoData, style: AppTextStyles.caption),
             ],
             const SizedBox(height: 24),
             CustomButton(
@@ -278,11 +239,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _summaryCard(
-    Opportunity opp,
-    AppLocalizations l10n,
-    bool canChooseMode,
-  ) {
+  Widget _summaryCard(Opportunity opp, AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -356,36 +313,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          if (canChooseMode)
-            DropdownButtonFormField<String>(
-              initialValue: _mode,
-              decoration: InputDecoration(
-                labelText: l10n.materialMode,
-                filled: true,
-                fillColor: AppColors.cream,
-              ),
-              items: [
-                if (opp.canRent)
-                  DropdownMenuItem(value: 'location', child: Text(l10n.rent)),
-                if (opp.canBuy)
-                  DropdownMenuItem(value: 'achat', child: Text(l10n.buy)),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => _mode = value);
-              },
-            )
-          else
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(l10n.materialMode, style: AppTextStyles.caption),
-                Text(
-                  _mode == 'achat' ? l10n.buy : l10n.rent,
-                  style: AppTextStyles.bodyBold,
-                ),
-              ],
-            ),
         ],
       ),
     );

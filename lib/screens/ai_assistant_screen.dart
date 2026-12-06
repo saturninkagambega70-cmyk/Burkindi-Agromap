@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import '../../constants/colors.dart';
@@ -20,33 +21,93 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   bool _loading = false;
   final _picker = ImagePicker();
   final SpeechToText _speech = SpeechToText();
+  final FlutterTts _tts = FlutterTts();
   bool _isListening = false;
   bool _speechReady = false;
+  bool _autoSpeak = true;
+  bool _isSpeaking = false;
 
   final List<String> _suggestions = [
-    'Quelles cultures conviennent au Burkina Faso ?',
-    'Comment traiter les maladies du maïs ?',
-    'Quand semer le sorgho ?',
-    'Conseils pour l\'irrigation en saison sèche',
+    'Quand semer le maïs au Burkina Faso ?',
+    'Comment traiter la chenille légionnaire ?',
+    'Conseils irrigation en saison sèche',
+    'Comment améliorer un sol pauvre ?',
+    'Quel engrais pour la tomate ?',
+    'Comment conserver la récolte ?',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _initTts();
+  }
+
+  Future<void> _initTts() async {
+    await _tts.setLanguage('fr-FR');
+    await _tts.setSpeechRate(0.45);
+    await _tts.setPitch(1.0);
+    _tts.setStartHandler(() {
+      if (mounted) setState(() => _isSpeaking = true);
+    });
+    _tts.setCompletionHandler(() {
+      if (mounted) setState(() => _isSpeaking = false);
+    });
+    _tts.setCancelHandler(() {
+      if (mounted) setState(() => _isSpeaking = false);
+    });
+    _tts.setErrorHandler((_) {
+      if (mounted) setState(() => _isSpeaking = false);
+    });
+  }
+
+  Future<void> _speak(String text) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    await _tts.stop();
+    await _tts.speak(clean);
+  }
+
+  Future<void> _stopSpeaking() async {
+    await _tts.stop();
+    if (mounted) setState(() => _isSpeaking = false);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _speech.stop();
+    _tts.stop();
+    super.dispose();
+  }
 
   Future<void> _send({String? text}) async {
     final msg = (text ?? _controller.text).trim();
-    if (msg.isEmpty) return;
+    if (msg.isEmpty || _loading) return;
     setState(() {
       _messages.add({'role': 'user', 'content': msg});
       _loading = true;
       _controller.clear();
     });
+    String replyText = '';
     try {
       final res = await ApiService().aiChat(
-        _messages.map((m) => {'role': m['role'] as String, 'content': m['content'] as String}).toList(),
+        _messages
+            .map((m) => {
+                  'role': m['role'] as String,
+                  'content': m['content'] as String,
+                })
+            .toList(),
       );
-      setState(() => _messages.add({'role': 'assistant', 'content': res['reply']?.toString() ?? 'Pas de réponse.'}));
+      replyText = res['reply']?.toString() ?? 'Pas de réponse.';
+      setState(() => _messages.add({'role': 'assistant', 'content': replyText}));
     } catch (e) {
-      setState(() => _messages.add({'role': 'assistant', 'content': 'Erreur: $e'}));
+      replyText = 'Erreur: $e';
+      setState(() => _messages.add({'role': 'assistant', 'content': replyText}));
     } finally {
       setState(() => _loading = false);
+    }
+    if (_autoSpeak && replyText.isNotEmpty && !replyText.startsWith('Erreur')) {
+      await _speak(replyText);
     }
   }
 
@@ -54,23 +115,30 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final file = await _picker.pickImage(source: source, imageQuality: 70);
     if (file == null) return;
     setState(() {
-      _messages.add({'role': 'user', 'content': '📷 Image envoyée pour analyse', 'image': file.path});
+      _messages.add({
+        'role': 'user',
+        'content': '📷 Image envoyée pour analyse',
+        'image': file.path,
+      });
       _loading = true;
     });
+    String replyText = '';
     try {
       final bytes = await File(file.path).readAsBytes();
       final b64 = base64Encode(bytes);
       final res = await ApiService().aiAnalyzeImage(b64);
       final diag = res['diagnosis']?.toString() ?? '';
       final recs = (res['recommendations'] as List?)?.join('\n• ') ?? '';
-      setState(() => _messages.add({
-            'role': 'assistant',
-            'content': '📷 Analyse image:\n$diag\n\nRecommandations:\n• $recs',
-          }));
+      replyText = '📷 Analyse image:\n$diag\n\nRecommandations:\n• $recs';
+      setState(() => _messages.add({'role': 'assistant', 'content': replyText}));
     } catch (e) {
-      setState(() => _messages.add({'role': 'assistant', 'content': 'Erreur image: $e'}));
+      replyText = 'Erreur image: $e';
+      setState(() => _messages.add({'role': 'assistant', 'content': replyText}));
     } finally {
       setState(() => _loading = false);
+    }
+    if (_autoSpeak && replyText.isNotEmpty && !replyText.startsWith('Erreur')) {
+      await _speak(replyText);
     }
   }
 
@@ -145,6 +213,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           });
           if (result.finalResult) {
             setState(() => _isListening = false);
+            final text = result.recognizedWords.trim();
+            if (text.isNotEmpty) {
+              _send(text: text);
+            }
           }
         },
         localeId: 'fr_FR',
@@ -167,9 +239,29 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         title: const Text('Agro IA'),
         actions: [
           IconButton(
+            icon: Icon(_autoSpeak ? Icons.volume_up : Icons.volume_off),
+            tooltip: _autoSpeak
+                ? 'Désactiver la lecture vocale'
+                : 'Activer la lecture vocale',
+            onPressed: () async {
+              final next = !_autoSpeak;
+              setState(() => _autoSpeak = next);
+              if (!next) await _stopSpeaking();
+            },
+          ),
+          if (_isSpeaking)
+            IconButton(
+              icon: const Icon(Icons.stop_circle_outlined),
+              tooltip: 'Arrêter la lecture',
+              onPressed: _stopSpeaking,
+            ),
+          IconButton(
             icon: const Icon(Icons.delete_outline),
             tooltip: 'Effacer',
-            onPressed: () => setState(() => _messages.clear()),
+            onPressed: () async {
+              await _stopSpeaking();
+              setState(() => _messages.clear());
+            },
           ),
         ],
       ),
@@ -177,14 +269,38 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         children: [
           if (_messages.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _suggestions.map((s) => ActionChip(
-                      label: Text(s),
-                      onPressed: () => _send(text: s),
-                    )).toList(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '🌿 Agro IA — votre assistant agricole',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaryDark,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Posez une question (culture, irrigation, maladie, engrais…) '
+                    'ou envoyez une photo de plante. Conseils adaptés au Burkina Faso.',
+                    style: TextStyle(color: AppColors.grayDark),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _suggestions
+                        .map(
+                          (s) => ActionChip(
+                            label: Text(s),
+                            onPressed: () => _send(text: s),
+                          ),
+                        )
+                        .toList(),
+                  ),
+
+                ],
               ),
             ),
           Expanded(
@@ -216,6 +332,18 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                             ),
                           ),
                         SelectableText(m['content']?.toString() ?? ''),
+                        if (!isUser)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: IconButton(
+                              icon: const Icon(Icons.volume_up, size: 18),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              tooltip: 'Lire la réponse',
+                              onPressed: () =>
+                                  _speak(m['content']?.toString() ?? ''),
+                            ),
+                          ),
                       ],
                     ),
                   ),

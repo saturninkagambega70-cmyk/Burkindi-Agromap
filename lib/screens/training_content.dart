@@ -54,7 +54,7 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(l10n.miniTrainings, style: AppTextStyles.h2),
+                          Text('Formations en ligne', style: AppTextStyles.h2),
                           Text(l10n.developYourSkills, style: AppTextStyles.caption),
                         ],
                       ),
@@ -114,6 +114,29 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.success.withAlpha(18),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: const [
+                  Icon(Icons.workspace_premium, color: AppColors.success, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Certificat offert à la fin de chaque formation suivie.',
+                      style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Row(
@@ -222,7 +245,6 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
     );
   }
 
-  List<Course> _courses = [];
   List<Course> _filtered = [];
   List<PaidFormation> _premiumFiltered = [];
   bool _loading = true;
@@ -230,23 +252,12 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
   Future<void> _loadCourses() async {
     setState(() => _loading = true);
     try {
-      final courses = await ApiService().getCourses();
       var premium = <PaidFormation>[];
       try {
         premium = await ApiService().getPaidFormations();
-      } catch (_) {
-        // The premium section is optional; keep the free courses visible.
-      }
+      } catch (_) {}
       if (!mounted) return;
       final query = _searchController.text.toLowerCase();
-      final filtered = query.isEmpty
-          ? courses
-          : courses
-              .where((c) =>
-                  c.title.toLowerCase().contains(query) ||
-                  (c.category ?? '').toLowerCase().contains(query) ||
-                  c.description.toLowerCase().contains(query))
-              .toList();
       final premiumFiltered = query.isEmpty
           ? premium
           : premium
@@ -256,8 +267,7 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
                   (f.pdfSummary ?? '').toLowerCase().contains(query))
               .toList();
       setState(() {
-        _courses = courses;
-        _filtered = filtered;
+        _filtered = [];
         _premiumFiltered = premiumFiltered;
         _loading = false;
       });
@@ -267,7 +277,7 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
     }
   }
 
-  int get _courseCount => _courses.length;
+  int get _courseCount => _premiumFiltered.length;
 
   @override
   void didChangeDependencies() {

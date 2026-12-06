@@ -10,7 +10,9 @@ import 'formation_videos_admin_screen.dart';
 
 /// Gestion admin des formations premium (PDF / vidéo).
 class PaidFormationsAdminScreen extends StatefulWidget {
-  const PaidFormationsAdminScreen({super.key});
+  const PaidFormationsAdminScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<PaidFormationsAdminScreen> createState() =>
@@ -113,16 +115,18 @@ class _PaidFormationsAdminScreenState extends State<PaidFormationsAdminScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: AppColors.cream,
-      appBar: AppBar(
-        title: Text(l10n.premiumFormations),
-        backgroundColor: AppColors.white,
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: Text(l10n.premiumFormations),
+              backgroundColor: AppColors.white,
+            ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
         backgroundColor: AppColors.primaryLight,
         foregroundColor: AppColors.white,
         icon: const Icon(Icons.add),
-        label: Text(l10n.newOpportunity),
+        label: const Text('Ajouter une formation'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -174,6 +178,8 @@ class _PaidFormationsAdminScreenState extends State<PaidFormationsAdminScreen> {
                               title: Text(
                                 formation.title,
                                 style: AppTextStyles.bodyBold,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               subtitle: Text(
                                 isPdf
@@ -181,32 +187,25 @@ class _PaidFormationsAdminScreenState extends State<PaidFormationsAdminScreen> {
                                     : '${l10n.videoFormat} • ${formation.videosCount} ${l10n.videos.toLowerCase()} • ${formation.formattedPrice ?? ''}',
                                 style: AppTextStyles.caption,
                               ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
+                              trailing: PopupMenuButton<String>(
+                                onSelected: (value) {
+                                  if (value == 'videos') _openVideos(formation);
+                                  if (value == 'edit') _openForm(formation: formation);
+                                  if (value == 'delete') _delete(formation);
+                                },
+                                itemBuilder: (context) => [
                                   if (formation.isVideo)
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.video_library,
-                                        color: AppColors.info,
-                                      ),
-                                      tooltip: l10n.videos,
-                                      onPressed: () => _openVideos(formation),
+                                    PopupMenuItem(
+                                      value: 'videos',
+                                      child: Text(l10n.videos),
                                     ),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.edit,
-                                      color: AppColors.info,
-                                    ),
-                                    onPressed: () =>
-                                        _openForm(formation: formation),
+                                  const PopupMenuItem(
+                                    value: 'edit',
+                                    child: Text('Modifier'),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.delete,
-                                      color: AppColors.error,
-                                    ),
-                                    onPressed: () => _delete(formation),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Supprimer'),
                                   ),
                                 ],
                               ),

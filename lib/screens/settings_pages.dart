@@ -168,9 +168,10 @@ class _LanguageSettingsPageState extends ConsumerState<LanguageSettingsPage> {
 
   Future<void> _loadLanguage() async {
     final prefs = await SharedPreferences.getInstance();
+    final code = prefs.getString('locale') ?? ref.read(localeProvider).languageCode;
     if (mounted) {
       setState(() {
-        _selectedLang = prefs.getString('app_language') ?? 'Français';
+        _selectedLang = code == 'en' ? 'English' : 'Français';
       });
     }
   }
@@ -178,8 +179,9 @@ class _LanguageSettingsPageState extends ConsumerState<LanguageSettingsPage> {
   Future<void> _setLanguage(String lang) async {
     final l10n = AppLocalizations.of(context)!;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('app_language', lang);
     final code = _localeMap[lang] ?? 'fr';
+    await prefs.setString('app_language', lang);
+    await prefs.setString('locale', code);
     await ref.read(localeProvider.notifier).setLocale(code);
     if (mounted) {
       setState(() => _selectedLang = lang);

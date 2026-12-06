@@ -121,11 +121,11 @@ void main() {
       expect(opportunity.skills, ['Agriculture', 'Gestion']);
     });
 
-    test('should read administrator-fixed price for paid equipment', () {
+    test('should read administrator-fixed price for paid equipment (buy only)', () {
       final opportunity = Opportunity.fromMap(<String, dynamic>{
         'id': 'material-1',
         'title': 'Tracteur',
-        'description': 'Location tracteur',
+        'description': 'Vente tracteur',
         'location': 'Koudougou',
         'organization': 'Matériel Agricole BF',
         'type': 'materiel',
@@ -139,7 +139,7 @@ void main() {
       expect(opportunity.isPayable, isTrue);
       expect(opportunity.formattedPrice, '25000 FCFA');
       expect(opportunity.canBuy, isTrue);
-      expect(opportunity.canRent, isTrue);
+      expect(opportunity.canRent, isFalse);
     });
   });
 

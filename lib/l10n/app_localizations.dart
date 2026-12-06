@@ -103,6 +103,7 @@ class AppLocalizations {
   String get developYourSkills => translate('developYourSkills');
   String get sharedEquipment => translate('sharedEquipment');
   String get rentOrLoanEquipment => translate('rentOrLoanEquipment');
+  String get buyMarketProducts => translate('buyMarketProducts');
 
   // Profile
   String get loginToViewProfile => translate('loginToViewProfile');
@@ -225,6 +226,7 @@ class AppLocalizations {
 
   // Notifications
   String get myNotifications => translate('myNotifications');
+  String get myCertificates => translate('myCertificates');
   String get markAllRead => translate('markAllRead');
   String get noNotifications => translate('noNotifications');
   String get unreadNotifications => translate('unreadNotifications');

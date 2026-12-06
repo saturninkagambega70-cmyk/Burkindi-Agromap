@@ -6,12 +6,12 @@ const { authenticateToken, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
-const uploadsDir = path.join(__dirname, '..', 'uploads');
+const uploadsDir = process.env.UPLOADS_DIR || path.join(__dirname, '..', 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
-const privateUploadsDir = path.join(__dirname, '..', 'private_uploads');
+const privateUploadsDir = process.env.PRIVATE_UPLOADS_DIR || path.join(__dirname, '..', 'private_uploads');
 if (!fs.existsSync(privateUploadsDir)) {
   fs.mkdirSync(privateUploadsDir, { recursive: true });
 }
@@ -86,7 +86,7 @@ router.post('/private', authenticateToken, requireAdmin, privateUpload.single('f
   });
 });
 
-router.post('/', authenticateToken, requireAdmin, upload.single('file'), (req, res) => {
+router.post('/', authenticateToken, upload.single('file'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Aucun fichier reçu' });
   }

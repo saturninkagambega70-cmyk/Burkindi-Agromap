@@ -10,6 +10,7 @@ import '../../models/paid_formation.dart';
 import '../../services/api_service.dart';
 import '../../widgets/custom_button.dart';
 import 'formation_videos_admin_screen.dart';
+import 'formation_quiz_admin_screen.dart';
 
 /// Création / modification d'une formation premium PDF ou vidéo.
 class PaidFormationFormScreen extends StatefulWidget {
@@ -163,12 +164,11 @@ class _PaidFormationFormScreenState extends State<PaidFormationFormScreen> {
   Future<void> _uploadPdf() async {
     final l10n = AppLocalizations.of(context)!;
     try {
-      final files = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
-      if (files.isEmpty) return;
-      final file = files.single;
+      if (file == null) return;
       setState(() => _uploadingPdf = true);
       final Uint8List bytes = await file.readAsBytes();
       final url = await ApiService().uploadPrivateFile(bytes, file.name);
@@ -326,21 +326,43 @@ class _PaidFormationFormScreenState extends State<PaidFormationFormScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'La première vidéo est gratuite. Ajoutez les vidéos depuis la liste des formations premium.',
+                          'La première vidéo est gratuite. Ajoutez les vidéos après enregistrement (rouvrir la formation).',
                           style: AppTextStyles.caption,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (widget.formation != null) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _openVideos,
-                    icon: const Icon(Icons.video_library),
-                    label: Text(l10n.videos),
-                  ),
-                ],
+              ],
+              if (widget.formation != null) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_format == FormationFormat.video)
+                      OutlinedButton.icon(
+                        onPressed: _openVideos,
+                        icon: const Icon(Icons.video_library),
+                        label: Text(l10n.videos),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.push<void>(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => FormationQuizAdminScreen(
+                              formationId: widget.formation!.id,
+                              formationTitle: widget.formation!.title,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.quiz_outlined),
+                      label: const Text('Quiz / Certificat'),
+                    ),
+                  ],
+                ),
               ],
               const SizedBox(height: 28),
               CustomButton(

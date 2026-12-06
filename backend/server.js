@@ -3,6 +3,7 @@ const fs = require('fs');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const morgan = require('morgan');
 const winston = require('winston');
@@ -15,6 +16,7 @@ const paymentRoutes = require('./routes/payments');
 const notificationRoutes = require('./routes/notifications');
 const courseRoutes = require('./routes/courses');
 const formationRoutes = require('./routes/formations');
+const formationQuizRoutes = require('./routes/formationQuiz');
 const enrollmentRoutes = require('./routes/enrollments');
 const certificateRoutes = require('./routes/certificates');
 const aiRoutes = require('./routes/ai');
@@ -47,13 +49,29 @@ app.use(morgan('combined', {
   stream: { write: (msg) => logger.info(msg.trim()) },
 }));
 
+if (!process.env.JWT_SECRET) {
+  console.warn('⚠️  JWT_SECRET manquant. Définissez-le dans backend/.env (obligatoire en production).');
+}
+
 // Middleware
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+const allowedOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 app.use(cors({
-  origin: true,
+  origin: (origin, cb) => {
+    // Mobile apps / curl n'envoient pas d'Origin. En dev (liste vide) on autorise.
+    if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+      return cb(null, true);
+    }
+    return cb(new Error('Not allowed by CORS'));
+  },
   credentials: true,
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Limite augmentée pour l'analyse d'images (base64) et les payloads JSON.
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.JSON_BODY_LIMIT || '10mb' }));
 
 // Rate limiting
 const limiter = rateLimit({
@@ -65,8 +83,20 @@ app.use('/api/', limiter);
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: { error: 'Too many login attempts, please try again later' },
+  max: process.env.NODE_ENV === 'production' ? 20 : 100,
+  message: { error: 'Trop de tentatives de connexion, réessayez plus tard.' },
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { error: 'Trop de requêtes IA, réessayez plus tard.' },
+});
+
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: { error: 'Trop d\'uploads, réessayez plus tard.' },
 });
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/signup', authLimiter);
@@ -84,12 +114,13 @@ app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/courses', courseRoutes);
+app.use('/api/formations', formationQuizRoutes);
 app.use('/api/formations', formationRoutes);
 app.use('/api/enrollments', enrollmentRoutes);
 app.use('/api/certificates', certificateRoutes);
-app.use('/api/ai', aiRoutes);
-app.use('/api/uploads', uploadRoutes);
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/api/ai', aiLimiter, aiRoutes);
+app.use('/api/uploads', uploadLimiter, uploadRoutes);
+app.use('/uploads', express.static(process.env.UPLOADS_DIR || path.join(__dirname, 'uploads')));
 
 // Error handling middleware
 app.use((err, req, res, next) => {

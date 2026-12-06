@@ -64,8 +64,8 @@ class _EquipmentScreenContentState extends State<EquipmentScreenContent> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(l10n.sharedEquipment, style: AppTextStyles.h2),
-                              Text(l10n.equipmentAvailable, style: AppTextStyles.caption),
+                              const Text('Matériel agricole', style: AppTextStyles.h2),
+                              const Text('Acheter du matériel agricole', style: AppTextStyles.caption),
                             ],
                           ),
                         ),
@@ -106,8 +106,8 @@ class _EquipmentScreenContentState extends State<EquipmentScreenContent> {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _StatItem(icon: Icons.agriculture, value: '${equipment.length}', label: l10n.statsBannerTools),
-                    _StatItem(icon: Icons.location_on, value: '8', label: l10n.statsBannerZones),
-                    _StatItem(icon: Icons.trending_down, value: '-30%', label: l10n.statsBannerCost),
+                    _StatItem(icon: Icons.location_on, value: '${equipment.map((e) => e.location).toSet().length}', label: l10n.statsBannerZones),
+                    _StatItem(icon: Icons.shopping_cart, value: '${equipment.where((e) => e.isPayable).length}', label: l10n.buy),
                   ],
                 ),
               ),

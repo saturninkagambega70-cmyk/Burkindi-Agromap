@@ -5,11 +5,8 @@ import '../services/api_service.dart';
 import '../models/opportunity.dart';
 import '../models/application.dart';
 import '../models/payment.dart';
-import '../models/course.dart';
 import 'opportunity_form.dart';
 import 'detail_screen.dart';
-import 'admin/course_form_screen.dart';
-import 'admin/lessons_admin_screen.dart';
 import 'admin/paid_formations_admin_screen.dart';
 import 'settings_pages.dart';
 
@@ -20,48 +17,71 @@ class AdminDashboard extends StatefulWidget {
   State<AdminDashboard> createState() => _AdminDashboardState();
 }
 
-class _AdminDashboardState extends State<AdminDashboard> {
+class _AdminDashboardState extends State<AdminDashboard>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 5, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
   void _refresh() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 5,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Administration'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.list), text: 'Annonces'),
-              Tab(icon: Icon(Icons.people), text: 'Candidats'),
-              Tab(icon: Icon(Icons.payment), text: 'Paiements'),
-              Tab(icon: Icon(Icons.school), text: 'Formations'),
-              Tab(icon: Icon(Icons.settings), text: 'Paramètres'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            _buildAnnoncesTab(),
-            _buildCandidaturesTab(),
-            _buildPaymentsTab(),
-            _buildFormationsTab(),
-            _buildSettingsTab(context),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Administration'),
+        bottom: TabBar(
+          controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: const [
+            Tab(icon: Icon(Icons.list), text: 'Annonces'),
+            Tab(icon: Icon(Icons.people), text: 'Candidats'),
+            Tab(icon: Icon(Icons.payment), text: 'Paiements'),
+            Tab(icon: Icon(Icons.school), text: 'Formations'),
+            Tab(icon: Icon(Icons.settings), text: 'Paramètres'),
           ],
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () {
-            Navigator.push<dynamic>(
-              context,
-              MaterialPageRoute<dynamic>(builder: (context) => const OpportunityForm()),
-            );
-          },
-          label: const Text('Ajouter'),
-          icon: const Icon(Icons.add),
-          backgroundColor: AppColors.primaryDark,
-          foregroundColor: AppColors.white,
-        ),
       ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildAnnoncesTab(),
+          _buildCandidaturesTab(),
+          _buildPaymentsTab(),
+          _buildFormationsTab(),
+          _buildSettingsTab(context),
+        ],
+      ),
+      floatingActionButton: _tabController.index == 3
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () {
+                Navigator.push<dynamic>(
+                  context,
+                  MaterialPageRoute<dynamic>(
+                    builder: (context) => const OpportunityForm(),
+                  ),
+                );
+              },
+              label: const Text('Ajouter'),
+              icon: const Icon(Icons.add),
+              backgroundColor: AppColors.primaryDark,
+              foregroundColor: AppColors.white,
+            ),
     );
   }
 
@@ -339,167 +359,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Widget _buildFormationsTab() {
-    return FutureBuilder<List<Course>>(
-      future: ApiService().getCourses(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        final courses = snapshot.data ?? [];
-
-        if (courses.isEmpty) {
-          return const Center(child: Text('Aucune formation disponible'));
-        }
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: courses.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Column(
-                children: [
-                  Card(
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: AppColors.primaryLight,
-                        child: Icon(Icons.add, color: AppColors.white),
-                      ),
-                      title: Text(
-                        'Ajouter une formation',
-                        style: AppTextStyles.bodyBold,
-                      ),
-                      onTap: _openCourseForm,
-                    ),
-                  ),
-                  Card(
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: AppColors.accentOrange,
-                        child: Icon(
-                          Icons.workspace_premium,
-                          color: AppColors.white,
-                        ),
-                      ),
-                      title: Text(
-                        'Formations PDF & Vidéo',
-                        style: AppTextStyles.bodyBold,
-                      ),
-                      subtitle: Text(
-                        'Gérer les contenus premium payants',
-                        style: AppTextStyles.caption,
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () async {
-                        await Navigator.push<void>(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                const PaidFormationsAdminScreen(),
-                          ),
-                        );
-                        if (context.mounted) _refresh();
-                      },
-                    ),
-                  ),
-                ],
-              );
-            }
-            final course = courses[index - 1];
-            return Card(
-              margin: const EdgeInsets.symmetric(vertical: 8),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.primaryLight.withAlpha(51),
-                  child: Text(course.icon),
-                ),
-                title: Text(course.title, style: AppTextStyles.bodyBold),
-                subtitle: Text(
-                  '${course.lessonsCount} leçon${course.lessonsCount > 1 ? 's' : ''} • ${course.enrollmentsCount ?? 0} inscrit${course.enrollmentsCount != null && course.enrollmentsCount! > 1 ? 's' : ''}',
-                  style: AppTextStyles.caption,
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: AppColors.info),
-                      onPressed: () async {
-                        final result = await Navigator.push<dynamic>(
-                          context,
-                          MaterialPageRoute<dynamic>(
-                            builder: (context) => CourseFormScreen(course: course),
-                          ),
-                        );
-                        if (!context.mounted) return;
-                        _refresh();
-                        if (result is Map && result['isNew'] == true) {
-                          final newCourse = result['course'] as Course;
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute<dynamic>(
-                              builder: (context) => LessonsAdminScreen(course: newCourse),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, color: AppColors.error),
-                      onPressed: () => _deleteCourse(course),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
+    return const PaidFormationsAdminScreen(embedded: true);
   }
 
-  Future<void> _openCourseForm() async {
-    await Navigator.push<dynamic>(
-      context,
-      MaterialPageRoute<dynamic>(
-        builder: (context) => const CourseFormScreen(),
-      ),
-    );
-    _refresh();
-  }
 
-  void _deleteCourse(Course course) {
-    showDialog<dynamic>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirmer la suppression'),
-        content: Text('Voulez-vous vraiment supprimer la formation « ${course.title} » ?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          TextButton(
-            onPressed: () async {
-              await ApiService().deleteCourse(course.id);
-              if (context.mounted) {
-                Navigator.pop(context);
-                _refresh();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Formation supprimée'),
-                    backgroundColor: AppColors.success,
-                  ),
-                );
-              }
-            },
-            child: const Text('Supprimer', style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildSettingsTab(BuildContext context) {
     return ListView(

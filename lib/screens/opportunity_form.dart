@@ -39,7 +39,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
   late List<TextEditingController> _imageControllers;
 
   OpportunityType _selectedType = OpportunityType.emploi;
-  String _selectedMaterialMode = 'both';
+  String _selectedMaterialMode = 'achat';
   bool _isUploading = false;
   String? _uploadingField;
 
@@ -53,6 +53,53 @@ class _OpportunityFormState extends State<OpportunityForm> {
   bool get _isMarket => _selectedType == OpportunityType.marche;
   bool get _isEquipment => _selectedType == OpportunityType.materiel;
   bool get _isPurchasable => _isMarket || _isEquipment;
+
+  static const Map<String, List<double>> _cityCoords = {
+    'ouagadougou': [12.3714, -1.5197],
+    'bobo-dioulasso': [11.1771, -4.2979],
+    'bobo dioulasso': [11.1771, -4.2979],
+    'koudougou': [12.2526, -2.3627],
+    'ouahigouya': [13.5828, -2.4216],
+    'kaya': [13.0917, -1.0844],
+    'fada n\'gourma': [12.0616, 0.3584],
+    'fada': [12.0616, 0.3584],
+    'banfora': [10.6333, -4.7667],
+    'dedougou': [12.4634, -3.4608],
+    'dédougou': [12.4634, -3.4608],
+    'tougouri': [13.3167, -0.5167],
+    'ziniare': [12.5819, -1.2971],
+    'ziniaré': [12.5819, -1.2971],
+    'djibo': [14.0994, -1.6256],
+    'dori': [14.0354, -0.0345],
+    'gaoua': [10.3314, -3.1820],
+    'toma': [12.7667, -2.8833],
+    'tenkodogo': [11.7800, -0.3697],
+    'reo': [12.3167, -2.4667],
+    'réo': [12.3167, -2.4667],
+    'manga': [11.6636, -1.0731],
+    'kombissiri': [12.0608, -1.3381],
+    'yako': [12.9591, -2.2608],
+    'kongoussi': [13.3258, -1.5347],
+    'diebougou': [10.9667, -3.2500],
+    'diébougou': [10.9667, -3.2500],
+    'pouytenga': [12.2497, -0.1203],
+    'leo': [11.1000, -2.1000],
+    'léo': [11.1000, -2.1000],
+    'boromo': [11.7454, -2.9301],
+    'nouna': [12.7294, -3.8631],
+    'solenzo': [12.1733, -4.0844],
+    'bogande': [12.9717, -0.1436],
+    'bogandé': [12.9717, -0.1436],
+  };
+
+  void _applyCityCoords(String value) {
+    final key = value.trim().toLowerCase();
+    final coords = _cityCoords[key];
+    if (coords != null) {
+      _latController.text = coords[0].toString();
+      _lngController.text = coords[1].toString();
+    }
+  }
 
   @override
   void initState() {
@@ -92,7 +139,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
 
     if (opp != null) {
       _selectedType = opp.type;
-      _selectedMaterialMode = opp.materialMode ?? 'both';
+      _selectedMaterialMode = 'achat';
     }
   }
 
@@ -254,12 +301,11 @@ class _OpportunityFormState extends State<OpportunityForm> {
         bytes = await file.readAsBytes();
         filename = file.name;
       } else if (fieldType == 'pdf' || fieldType == 'ppt') {
-        final files = await FilePicker.pickFiles(
+        final file = await FilePicker.pickFile(
           type: FileType.custom,
           allowedExtensions: fieldType == 'pdf' ? ['pdf'] : ['ppt', 'pptx'],
         );
-        if (files.isEmpty) return;
-        final file = files.single;
+        if (file == null) return;
         bytes = await file.readAsBytes();
         filename = file.name;
       }
@@ -392,88 +438,62 @@ class _OpportunityFormState extends State<OpportunityForm> {
                     ),
                   ],
                 ),
-                if (_isEquipment) ...[
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedMaterialMode,
-                    decoration: InputDecoration(labelText: l10n.materialMode),
-                    items: [
-                      DropdownMenuItem(value: 'both', child: Text(l10n.both)),
-                      DropdownMenuItem(value: 'achat', child: Text(l10n.buy)),
-                      DropdownMenuItem(value: 'location', child: Text(l10n.rent)),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() => _selectedMaterialMode = value);
-                      }
-                    },
+              ],
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _orgController,
+                decoration: InputDecoration(labelText: l10n.organization),
+                validator: (v) => v!.trim().isEmpty ? l10n.required : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _locController,
+                decoration: InputDecoration(
+                  labelText: l10n.location,
+                  hintText: 'Ex: Koudougou (latitude/longitude auto)',
+                ),
+                onChanged: _applyCityCoords,
+                validator: (v) => v!.trim().isEmpty ? l10n.required : null,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _latController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: l10n.latitude,
+                        hintText: l10n.latitudeHint,
+                      ),
+                      validator: (v) => v!.isEmpty ? l10n.required : null,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _lngController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: l10n.longitude,
+                        hintText: l10n.longitudeHint,
+                      ),
+                      validator: (v) => v!.isEmpty ? l10n.required : null,
+                    ),
                   ),
                 ],
-                const SizedBox(height: 24),
-                Text(
-                  l10n.productImages,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _iconController,
+                decoration: InputDecoration(
+                  labelText: l10n.iconEmoji,
+                  hintText: l10n.iconHint,
+                  prefixIcon: const Icon(Icons.emoji_emotions_outlined),
                 ),
-                const SizedBox(height: 8),
-                for (var i = 0; i < _imageControllers.length; i++)
-                  _buildMediaField(
-                    '${l10n.addImage} ${i + 1}',
-                    _imageControllers[i],
-                    Icons.image,
-                    fieldType: 'image-$i',
-                    onPick: () => _pickAndUpload('image', _imageControllers[i]),
-                  ),
-              ] else ...[
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _orgController,
-                  decoration: InputDecoration(labelText: l10n.organization),
-                  validator: (v) => v!.trim().isEmpty ? l10n.required : null,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _locController,
-                  decoration: InputDecoration(labelText: l10n.location),
-                  validator: (v) => v!.trim().isEmpty ? l10n.required : null,
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _latController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: l10n.latitude,
-                          hintText: l10n.latitudeHint,
-                        ),
-                        validator: (v) => v!.isEmpty ? l10n.required : null,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _lngController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: l10n.longitude,
-                          hintText: l10n.longitudeHint,
-                        ),
-                        validator: (v) => v!.isEmpty ? l10n.required : null,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _iconController,
-                  decoration: InputDecoration(
-                    labelText: l10n.iconEmoji,
-                    hintText: l10n.iconHint,
-                    prefixIcon: const Icon(Icons.emoji_emotions_outlined),
-                  ),
-                  validator: (v) => v!.isEmpty ? l10n.required : null,
-                ),
+                validator: (v) => v!.isEmpty ? l10n.required : null,
+              ),
+              if (!_isPurchasable) ...[
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -494,53 +514,84 @@ class _OpportunityFormState extends State<OpportunityForm> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: l10n.phone,
-                          prefixIcon: const Icon(Icons.phone),
-                        ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: l10n.phone,
+                        prefixIcon: const Icon(Icons.phone),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _whatsappController,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: l10n.whatsapp,
-                          prefixIcon: const Icon(Icons.chat),
-                        ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _whatsappController,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: l10n.whatsapp,
+                        prefixIcon: const Icon(Icons.chat),
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text(
+                _isPurchasable
+                    ? l10n.productImages
+                    : (_selectedType == OpportunityType.emploi
+                          ? l10n.productImages
+                          : l10n.mediaDocuments),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              if (_isPurchasable) ...[
+                for (var i = 0; i < _imageControllers.length; i++)
+                  _buildMediaField(
+                    '${l10n.addImage} ${i + 1}',
+                    _imageControllers[i],
+                    Icons.image,
+                    fieldType: 'image-$i',
+                    onPick: () => _pickAndUpload('image', _imageControllers[i]),
+                  ),
+              ] else if (_selectedType == OpportunityType.emploi) ...[
+                for (var i = 0; i < _imageControllers.length; i++)
+                  _buildMediaField(
+                    '${l10n.addImage} ${i + 1}',
+                    _imageControllers[i],
+                    Icons.image,
+                    fieldType: 'image-$i',
+                    onPick: () =>
+                        _pickAndUpload('image', _imageControllers[i]),
+                  ),
+                _buildMediaField(
+                  l10n.googleFormLink,
+                  _googleFormController,
+                  Icons.assignment,
+                  fieldType: 'googleform',
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  l10n.mediaDocuments,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
+              ] else ...[
                 _buildMediaField(
                   l10n.imageLink,
                   _imageControllers[0],
                   Icons.image,
                   fieldType: 'image',
-                  onPick: () => _pickAndUpload('image', _imageControllers[0]),
+                  onPick: () =>
+                      _pickAndUpload('image', _imageControllers[0]),
                 ),
-                if (_selectedType != OpportunityType.emploi)
-                  _buildMediaField(
-                    l10n.videoLink,
-                    _videoController,
-                    Icons.video_library,
-                    fieldType: 'video',
-                    onPick: () => _pickAndUpload('video', _videoController),
-                  ),
+                _buildMediaField(
+                  l10n.videoLink,
+                  _videoController,
+                  Icons.video_library,
+                  fieldType: 'video',
+                  onPick: () => _pickAndUpload('video', _videoController),
+                ),
                 _buildMediaField(
                   l10n.pdfLink,
                   _pdfController,
@@ -548,21 +599,13 @@ class _OpportunityFormState extends State<OpportunityForm> {
                   fieldType: 'pdf',
                   onPick: () => _pickAndUpload('pdf', _pdfController),
                 ),
-                if (_selectedType != OpportunityType.emploi)
-                  _buildMediaField(
-                    l10n.pptLink,
-                    _pptController,
-                    Icons.present_to_all,
-                    fieldType: 'ppt',
-                    onPick: () => _pickAndUpload('ppt', _pptController),
-                  ),
-                if (_selectedType == OpportunityType.emploi)
-                  _buildMediaField(
-                    l10n.googleFormLink,
-                    _googleFormController,
-                    Icons.assignment,
-                    fieldType: 'googleform',
-                  ),
+                _buildMediaField(
+                  l10n.pptLink,
+                  _pptController,
+                  Icons.present_to_all,
+                  fieldType: 'ppt',
+                  onPick: () => _pickAndUpload('ppt', _pptController),
+                ),
               ],
               const SizedBox(height: 32),
               CustomButton(

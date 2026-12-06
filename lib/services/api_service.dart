@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +25,26 @@ class ApiService extends ChangeNotifier {
   User? _currentUser;
 
   void notifyDataChanged() => notifyListeners();
+
+  String _humanError(Object e) {
+    if (e is SocketException) {
+      return 'Connexion impossible. Vérifiez votre Internet ou l\'adresse du serveur.';
+    }
+    if (e is TimeoutException) {
+      return 'Le serveur met trop de temps à répondre. Réessayez.';
+    }
+    if (e is FormatException) {
+      return 'Réponse du serveur invalide.';
+    }
+    final msg = e.toString();
+    if (msg.contains('Failed host lookup')) {
+      return 'Serveur introuvable. Vérifiez la connexion ou la configuration API.';
+    }
+    if (msg.contains('401') || msg.contains('403') || msg.toLowerCase().contains('unauthorized')) {
+      return 'Session expirée. Veuillez vous reconnecter.';
+    }
+    return msg.replaceFirst('Exception: ', '');
+  }
 
   User? get currentUser => _currentUser;
   String? get token => _token;
@@ -62,52 +84,76 @@ class ApiService extends ChangeNotifier {
 
   // Auth
   Future<Map<String, dynamic>> login(String email, String password) async {
-    final response = await http.post(
-      Uri.parse('$_baseUrl/auth/login'),
-      headers: _headers,
-      body: jsonEncode({'email': email, 'password': password}),
-    );
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/auth/login'),
+        headers: _headers,
+        body: jsonEncode({'email': email, 'password': password}),
+      ).timeout(const Duration(seconds: 15));
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode == 200) {
-      final userData = data['user'] as Map<String, dynamic>;
-      final user = User(
-        id: userData['id'] as String,
-        name: userData['name'] as String? ?? '',
-        email: userData['email'] as String? ?? '',
-        isAdmin: userData['isAdmin'] as bool? ?? false,
-        phone: userData['phone'] as String?,
-        location: userData['location'] as String?,
-        avatarUrl: userData['avatarUrl'] as String?,
-      );
-      await _saveAuth(data['token'] as String, user);
-      return {'success': true, 'user': user};
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        final userData = data['user'] as Map<String, dynamic>;
+        final user = User(
+          id: userData['id'] as String,
+          name: userData['name'] as String? ?? '',
+          email: userData['email'] as String? ?? '',
+          isAdmin: userData['isAdmin'] as bool? ?? false,
+          phone: userData['phone'] as String?,
+          location: userData['location'] as String?,
+          avatarUrl: userData['avatarUrl'] as String?,
+        );
+        await _saveAuth(data['token'] as String, user);
+        return {'success': true, 'user': user};
+      }
+      if (response.statusCode == 401) {
+        throw Exception('Email ou mot de passe incorrect.');
+      }
+      throw Exception((data['error'] as String?) ?? 'Connexion impossible.');
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      // Si on a déjà un message métier clair, le garder.
+      if (e is Exception && (msg.contains('incorrect') || msg.contains('existe déjà') || msg.contains('Connexion impossible') || msg.contains('Inscription impossible'))) {
+        rethrow;
+      }
+      throw Exception(_humanError(e));
     }
-    throw Exception((data['error'] as String?) ?? 'Login failed');
   }
 
   Future<Map<String, dynamic>> signup(String name, String email, String password, {String? phone, String? location}) async {
-    final response = await http.post(
-      Uri.parse('$_baseUrl/auth/signup'),
-      headers: _headers,
-      body: jsonEncode({'name': name, 'email': email, 'password': password, 'phone': phone, 'location': location}),
-    );
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/auth/signup'),
+        headers: _headers,
+        body: jsonEncode({'name': name, 'email': email, 'password': password, 'phone': phone, 'location': location}),
+      ).timeout(const Duration(seconds: 15));
 
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode == 201) {
-      final userData = data['user'] as Map<String, dynamic>;
-      final user = User(
-        id: userData['id'] as String,
-        name: userData['name'] as String? ?? '',
-        email: userData['email'] as String? ?? '',
-        isAdmin: userData['isAdmin'] as bool? ?? false,
-        phone: userData['phone'] as String?,
-        location: userData['location'] as String?,
-      );
-      await _saveAuth(data['token'] as String, user);
-      return {'success': true, 'user': user};
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 201) {
+        final userData = data['user'] as Map<String, dynamic>;
+        final user = User(
+          id: userData['id'] as String,
+          name: userData['name'] as String? ?? '',
+          email: userData['email'] as String? ?? '',
+          isAdmin: userData['isAdmin'] as bool? ?? false,
+          phone: userData['phone'] as String?,
+          location: userData['location'] as String?,
+        );
+        await _saveAuth(data['token'] as String, user);
+        return {'success': true, 'user': user};
+      }
+      if (response.statusCode == 409) {
+        throw Exception('Un compte existe déjà avec cet email.');
+      }
+      throw Exception((data['error'] as String?) ?? 'Inscription impossible.');
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      // Si on a déjà un message métier clair, le garder.
+      if (e is Exception && (msg.contains('incorrect') || msg.contains('existe déjà') || msg.contains('Connexion impossible') || msg.contains('Inscription impossible'))) {
+        rethrow;
+      }
+      throw Exception(_humanError(e));
     }
-    throw Exception((data['error'] as String?) ?? 'Signup failed');
   }
 
   Future<void> updateProfile({String? name, String? email, String? phone, String? location, String? avatarUrl}) async {
@@ -138,26 +184,34 @@ class ApiService extends ChangeNotifier {
   }
 
   Future<void> refreshCurrentUser() async {
-    final response = await http.get(
-      Uri.parse('$_baseUrl/auth/me'),
-      headers: _headers,
-    );
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      _currentUser = User(
-        id: data['id'] as String,
-        name: data['name'] as String? ?? '',
-        email: data['email'] as String? ?? '',
-        isAdmin: (data['isAdmin'] as bool?) ?? false,
-        phone: data['phone'] as String?,
-        location: data['location'] as String?,
-        avatarUrl: data['avatarUrl'] as String?,
-      );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('current_user', jsonEncode(_currentUser!.toMap()));
-    } else {
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      throw Exception((data['error'] as String?) ?? 'Failed to refresh user');
+    try {
+      final response = await http.get(
+        Uri.parse('$_baseUrl/auth/me'),
+        headers: _headers,
+      ).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        _currentUser = User(
+          id: data['id'] as String,
+          name: data['name'] as String? ?? '',
+          email: data['email'] as String? ?? '',
+          isAdmin: (data['isAdmin'] as bool?) ?? false,
+          phone: data['phone'] as String?,
+          location: data['location'] as String?,
+          avatarUrl: data['avatarUrl'] as String?,
+        );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('current_user', jsonEncode(_currentUser!.toMap()));
+      } else if (response.statusCode == 401 || response.statusCode == 403) {
+        await logout();
+        throw Exception('Session expirée. Veuillez vous reconnecter.');
+      } else {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        throw Exception((data['error'] as String?) ?? 'Impossible de charger le profil.');
+      }
+    } catch (e) {
+      if (e is Exception && e.toString().contains('Session expirée')) rethrow;
+      throw Exception(_humanError(e));
     }
   }
 
@@ -762,16 +816,27 @@ class ApiService extends ChangeNotifier {
     return (stats[key] as int?) ?? defaultValue;
   }
   /// Resolves a backend-relative path (e.g. /uploads/x.jpg) to an absolute URL.
+  /// Also rewrites old absolute URLs pointing to this backend (uploads/api)
+  /// so links still work when the server IP changes.
   String absoluteUrl(String pathOrUrl) {
     if (pathOrUrl.isEmpty) return pathOrUrl;
+    final origin = _baseUrl.replaceFirst(RegExp(r'/api$'), '');
     if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+      final uri = Uri.tryParse(pathOrUrl);
+      if (uri != null) {
+        final p = uri.path;
+        if (p.startsWith('/uploads/') || p.startsWith('/api/')) {
+          return '$origin$p${uri.hasQuery ? '?${uri.query}' : ''}';
+        }
+      }
       return pathOrUrl;
     }
-    final origin = _baseUrl.replaceFirst(RegExp(r'/api$'), '');
-    return '$origin$pathOrUrl';
+    if (pathOrUrl.startsWith('/')) return '$origin$pathOrUrl';
+    return '$origin/$pathOrUrl';
   }
 
-  /// Uploads a file and returns its public URL.
+  /// Uploads a file and returns its URL path (relative, e.g. /uploads/x.jpg).
+  /// Use [absoluteUrl] for display.
   Future<String> uploadFile(Uint8List bytes, String filename) async {
     final request = http.MultipartRequest(
       'POST',
@@ -787,7 +852,7 @@ class ApiService extends ChangeNotifier {
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode == 201) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      return absoluteUrl(data['url']?.toString() ?? '');
+      return (data['url']?.toString() ?? '');
     }
     throw Exception('Upload échoué: ${response.statusCode} ${response.body}');
   }
@@ -980,6 +1045,94 @@ class ApiService extends ChangeNotifier {
       throw Exception(err['error'] ?? 'Delete failed');
     }
     notifyDataChanged();
+  }
+
+  // ---- Formation premium: chapitres / leçons / quiz ----
+  Future<Map<String, dynamic>> getFormationStructure(String formationId) async {
+    final res = await http.get(
+      Uri.parse('$_baseUrl/formations/$formationId/structure'),
+      headers: _headers,
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200) return Map<String, dynamic>.from(data);
+    throw Exception((data['error'] as String?) ?? 'Failed to load structure');
+  }
+
+  Future<Map<String, dynamic>> createFormationChapter(String formationId, {required String title, int orderIndex = 0}) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/formations/$formationId/chapters'),
+      headers: _headers,
+      body: jsonEncode({'title': title, 'orderIndex': orderIndex}),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 201) return Map<String, dynamic>.from(data);
+    throw Exception((data['error'] as String?) ?? 'Failed');
+  }
+
+  Future<void> deleteFormationChapter(String formationId, String chapterId) async {
+    final res = await http.delete(
+      Uri.parse('$_baseUrl/formations/$formationId/chapters/$chapterId'),
+      headers: _headers,
+    );
+    if (res.statusCode != 200) throw Exception('Failed');
+  }
+
+  Future<Map<String, dynamic>> createFormationLesson(String formationId, String chapterId, {required String title, String? description, int orderIndex = 0}) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/formations/$formationId/chapters/$chapterId/lessons'),
+      headers: _headers,
+      body: jsonEncode({'title': title, 'description': description, 'orderIndex': orderIndex}),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 201) return Map<String, dynamic>.from(data);
+    throw Exception((data['error'] as String?) ?? 'Failed');
+  }
+
+  Future<void> deleteFormationLesson(String formationId, String lessonId) async {
+    final res = await http.delete(
+      Uri.parse('$_baseUrl/formations/$formationId/lessons/$lessonId'),
+      headers: _headers,
+    );
+    if (res.statusCode != 200) throw Exception('Failed');
+  }
+
+  Future<Map<String, dynamic>> createFormationQuestion(String formationId, String lessonId, {required String question, required List<String> options, required int correctIndex, String? explanation, int orderIndex = 0}) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/formations/$formationId/lessons/$lessonId/questions'),
+      headers: _headers,
+      body: jsonEncode({'question': question, 'options': options, 'correctIndex': correctIndex, 'explanation': explanation, 'orderIndex': orderIndex}),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 201) return Map<String, dynamic>.from(data);
+    throw Exception((data['error'] as String?) ?? 'Failed');
+  }
+
+  Future<void> deleteFormationQuestion(String formationId, String questionId) async {
+    final res = await http.delete(
+      Uri.parse('$_baseUrl/formations/$formationId/questions/$questionId'),
+      headers: _headers,
+    );
+    if (res.statusCode != 200) throw Exception('Failed');
+  }
+
+  Future<Map<String, dynamic>> submitFormationLessonQuiz(String formationId, String lessonId, Map<String, dynamic> answers) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/formations/$formationId/lessons/$lessonId/submit'),
+      headers: _headers,
+      body: jsonEncode({'answers': answers}),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode == 200) return Map<String, dynamic>.from(data);
+    throw Exception((data['error'] as String?) ?? 'Quiz failed');
+  }
+
+  Future<Uint8List> downloadFormationCertificate(String formationId) async {
+    final res = await http.get(
+      Uri.parse('$_baseUrl/formations/$formationId/certificate/pdf'),
+      headers: _headers,
+    );
+    if (res.statusCode != 200) throw Exception('Failed to download certificate');
+    return res.bodyBytes;
   }
 
   Future<Map<String, dynamic>> aiChat(List<Map<String, String>> messages) async {
