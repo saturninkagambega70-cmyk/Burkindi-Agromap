@@ -65,11 +65,17 @@ class Opportunity {
   bool get isFree =>
       type == OpportunityType.emploi || type == OpportunityType.formation;
 
-  /// Marché & matériel : achat uniquement (pas de location).
   bool get canBuy =>
-      type == OpportunityType.marche || type == OpportunityType.materiel;
+      type == OpportunityType.marche ||
+      materialMode == null ||
+      materialMode == 'both' ||
+      materialMode == 'achat';
 
-  bool get canRent => false;
+  bool get canRent =>
+      type == OpportunityType.materiel &&
+      (materialMode == null ||
+          materialMode == 'both' ||
+          materialMode == 'location');
 
   bool get isOutOfStock => isPayable && quantity != null && quantity! <= 0;
 
@@ -85,7 +91,8 @@ class Opportunity {
   String? get formattedPrice =>
       price == null ? null : '${price!.toStringAsFixed(0)} FCFA';
 
-  String get defaultMaterialMode => 'achat';
+  String get defaultMaterialMode =>
+      type == OpportunityType.marche ? 'achat' : (canRent ? 'location' : 'achat');
 
   /// Google Form URL, normalized so users can open it even if the admin
   /// forgot to type "https://".

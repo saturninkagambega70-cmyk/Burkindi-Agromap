@@ -268,7 +268,9 @@ class _DetailScreenState extends State<DetailScreen> {
                       _InfoRow(
                         icon: Icons.payments,
                         label: l10n.price,
-                        value: '${opp.formattedPrice} · ${l10n.buy}',
+                        value: opp.canBuy && opp.canRent
+                            ? '${opp.formattedPrice} · ${l10n.both}'
+                            : '${opp.formattedPrice} · ${opp.canBuy ? l10n.buy : l10n.rent}',
                       ),
                     if (opp.isPayable)
                       _InfoRow(
@@ -611,19 +613,37 @@ class _DetailScreenState extends State<DetailScreen> {
                           onPressed: null,
                         )
                       else ...[
-                        CustomButton(
-                          text:
-                              '${l10n.buy} · ${_formatAmount(_totalPrice)}${_quantity > 1 ? ' ($_quantity)' : ''}',
-                          type: ButtonType.primary,
-                          isFullWidth: true,
-                          icon: Icons.shopping_cart,
-                          onPressed: () => _openPayment(
-                            opp,
-                            'achat',
-                            l10n,
-                            quantity: _quantity,
+                        if (opp.canBuy)
+                          CustomButton(
+                            text:
+                                '${l10n.buy} · ${_formatAmount(_totalPrice)}${_quantity > 1 ? ' ($_quantity)' : ''}',
+                            type: ButtonType.primary,
+                            isFullWidth: true,
+                            icon: Icons.shopping_cart,
+                            onPressed: () => _openPayment(
+                              opp,
+                              'achat',
+                              l10n,
+                              quantity: _quantity,
+                            ),
                           ),
-                        ),
+                        if (opp.canBuy && opp.canRent) const SizedBox(height: 8),
+                        if (opp.canRent)
+                          CustomButton(
+                            text:
+                                '${l10n.rent} · ${_formatAmount(_totalPrice)}',
+                            type: opp.canBuy
+                                ? ButtonType.secondary
+                                : ButtonType.primary,
+                            isFullWidth: true,
+                            icon: Icons.calendar_month,
+                            onPressed: () => _openPayment(
+                              opp,
+                              'location',
+                              l10n,
+                              quantity: _quantity,
+                            ),
+                          ),
                       ],
                     ],
                   )

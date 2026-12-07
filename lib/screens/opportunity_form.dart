@@ -39,7 +39,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
   late List<TextEditingController> _imageControllers;
 
   OpportunityType _selectedType = OpportunityType.emploi;
-  String _selectedMaterialMode = 'achat';
+  String _selectedMaterialMode = 'both';
   bool _isUploading = false;
   String? _uploadingField;
 
@@ -139,7 +139,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
 
     if (opp != null) {
       _selectedType = opp.type;
-      _selectedMaterialMode = 'achat';
+      _selectedMaterialMode = opp.materialMode ?? 'both';
     }
   }
 
@@ -438,6 +438,23 @@ class _OpportunityFormState extends State<OpportunityForm> {
                     ),
                   ],
                 ),
+                if (_isEquipment) ...[
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedMaterialMode,
+                    decoration: InputDecoration(labelText: l10n.materialMode),
+                    items: [
+                      DropdownMenuItem(value: 'both', child: Text(l10n.both)),
+                      DropdownMenuItem(value: 'achat', child: Text(l10n.buy)),
+                      DropdownMenuItem(value: 'location', child: Text(l10n.rent)),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _selectedMaterialMode = value);
+                      }
+                    },
+                  ),
+                ],
               ],
               const SizedBox(height: 16),
               TextFormField(

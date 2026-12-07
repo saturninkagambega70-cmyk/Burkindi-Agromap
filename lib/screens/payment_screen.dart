@@ -172,6 +172,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final opp = widget.opportunity;
+    final canChooseMode = opp.canBuy && opp.canRent;
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -184,7 +185,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _summaryCard(opp, l10n),
+            _summaryCard(opp, l10n, canChooseMode),
             const SizedBox(height: 16),
             const SizedBox(height: 8),
             Text(l10n.paymentMethod, style: AppTextStyles.h3),
@@ -239,7 +240,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _summaryCard(Opportunity opp, AppLocalizations l10n) {
+  Widget _summaryCard(
+    Opportunity opp,
+    AppLocalizations l10n,
+    bool canChooseMode,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -313,6 +318,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          if (canChooseMode)
+            DropdownButtonFormField<String>(
+              initialValue: _mode,
+              decoration: InputDecoration(
+                labelText: l10n.materialMode,
+                filled: true,
+                fillColor: AppColors.cream,
+              ),
+              items: [
+                if (opp.canRent)
+                  DropdownMenuItem(value: 'location', child: Text(l10n.rent)),
+                if (opp.canBuy)
+                  DropdownMenuItem(value: 'achat', child: Text(l10n.buy)),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _mode = value);
+              },
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(l10n.materialMode, style: AppTextStyles.caption),
+                Text(
+                  _mode == 'achat' ? l10n.buy : l10n.rent,
+                  style: AppTextStyles.bodyBold,
+                ),
+              ],
+            ),
         ],
       ),
     );
