@@ -32,6 +32,11 @@ class Opportunity {
   final String? phoneNumber;
   final String? whatsappNumber;
 
+  /// 'pending', 'approved' or 'rejected'. Pending/rejected listings are only
+  /// visible to admins.
+  final String status;
+  final DateTime? createdAt;
+
   Opportunity({
     required this.id,
     required this.title,
@@ -55,6 +60,8 @@ class Opportunity {
     this.googleFormUrl,
     this.phoneNumber,
     this.whatsappNumber,
+    this.status = 'approved',
+    this.createdAt,
   });
 
   bool get isPayable =>
@@ -129,6 +136,8 @@ class Opportunity {
       'google_form_url': googleFormUrl,
       'phone_number': phoneNumber,
       'whatsapp_number': whatsappNumber,
+      'status': status,
+      'created_at': createdAt?.toIso8601String(),
     };
   }
 
@@ -156,6 +165,10 @@ class Opportunity {
       googleFormUrl: map['google_form_url'] as String?,
       phoneNumber: map['phone_number'] as String?,
       whatsappNumber: map['whatsapp_number'] as String?,
+      status: map['status'] as String? ?? 'approved',
+      createdAt: map['created_at'] != null
+          ? DateTime.tryParse(map['created_at'] as String)
+          : null,
     );
   }
 

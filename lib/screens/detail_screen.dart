@@ -6,6 +6,7 @@ import '../constants/text_styles.dart';
 import '../models/opportunity.dart';
 import '../widgets/custom_button.dart';
 import '../services/api_service.dart';
+import '../services/cart_service.dart';
 import '../l10n/app_localizations.dart';
 import 'payment_screen.dart';
 
@@ -644,6 +645,22 @@ class _DetailScreenState extends State<DetailScreen> {
                               quantity: _quantity,
                             ),
                           ),
+                        const SizedBox(height: 8),
+                        CustomButton(
+                          text: l10n.addToCart,
+                          type: ButtonType.secondary,
+                          isFullWidth: true,
+                          icon: Icons.add_shopping_cart,
+                          onPressed: () {
+                            CartService.instance.add(opp);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(l10n.addedToCart),
+                                backgroundColor: AppColors.success,
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ],
                   )

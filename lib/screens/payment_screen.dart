@@ -30,6 +30,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   PaymentMethod _method = PaymentMethod.orangeMoney;
   late String _mode;
   late int _quantity;
+  int _durationDays = 1;
   bool _isLoading = false;
 
   final TextEditingController _phoneController = TextEditingController();
@@ -76,6 +77,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         mode: _mode,
         phone: _phoneController.text.trim(),
         quantity: _quantity,
+        durationDays: _mode == 'location' ? _durationDays : null,
       );
       if (!mounted) return;
       await _showReceipt(payment, l10n);
@@ -99,8 +101,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   String _formatAmount(double amount) => '${amount.toStringAsFixed(0)} FCFA';
 
-  double get _totalAmount =>
-      (widget.opportunity.price ?? 0) * _quantity;
+  double get _totalAmount => (widget.opportunity.price ?? 0) *
+      _quantity *
+      (_mode == 'location' ? _durationDays : 1);
 
   Future<void> _showReceipt(Payment payment, AppLocalizations l10n) async {
     await showDialog<void>(
@@ -307,6 +310,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
+          if (_mode == 'location') ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(l10n.rentalDuration, style: AppTextStyles.caption),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: _durationDays > 1
+                          ? () => setState(() => _durationDays--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text('$_durationDays ${l10n.days}',
+                        style: AppTextStyles.bodyBold),
+                    IconButton(
+                      onPressed: _durationDays < 365
+                          ? () => setState(() => _durationDays++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
           const Divider(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

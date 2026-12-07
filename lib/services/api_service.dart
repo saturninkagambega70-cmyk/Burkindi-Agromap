@@ -9,6 +9,7 @@ import '../models/user.dart';
 import '../models/opportunity.dart';
 import '../models/application.dart';
 import '../models/payment.dart';
+import '../models/order.dart';
 import '../models/course.dart';
 import '../models/notification.dart';
 import '../models/paid_formation.dart';
@@ -257,6 +258,7 @@ class ApiService extends ChangeNotifier {
         'googleFormUrl': opp.googleFormUrl,
         'phoneNumber': opp.phoneNumber,
         'whatsappNumber': opp.whatsappNumber,
+        'status': opp.status,
       }),
     );
 
@@ -415,6 +417,7 @@ class ApiService extends ChangeNotifier {
     required String mode,
     String? phone,
     int quantity = 1,
+    int? durationDays,
   }) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/payments'),
@@ -425,6 +428,7 @@ class ApiService extends ChangeNotifier {
         'mode': mode,
         'phone': phone,
         'quantity': quantity,
+        'durationDays': durationDays,
       }),
     );
 
@@ -458,6 +462,76 @@ class ApiService extends ChangeNotifier {
       return data.map((e) => Payment.fromMap(Map<String, dynamic>.from(e as Map))).toList();
     }
     throw Exception('Failed to load payments');
+  }
+
+  // Orders (commandes panier marché & matériel)
+  Future<Order> createOrder(List<Map<String, dynamic>> items) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/orders'),
+      headers: _headers,
+      body: jsonEncode({'items': items}),
+    );
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode == 201) {
+      return Order.fromMap(Map<String, dynamic>.from(data['order'] as Map));
+    }
+    throw Exception((data['error'] as String?) ?? 'Failed to create order');
+  }
+
+  Future<Order> payOrder(
+    String orderId, {
+    required PaymentMethod method,
+    String? phone,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/orders/$orderId/pay'),
+      headers: _headers,
+      body: jsonEncode({'method': method.apiValue, 'phone': phone}),
+    );
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode == 200) {
+      notifyDataChanged();
+      return Order.fromMap(Map<String, dynamic>.from(data['order'] as Map));
+    }
+    throw Exception((data['error'] as String?) ?? 'Order payment failed');
+  }
+
+  Future<Order> confirmOrder(String orderId) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/orders/$orderId/confirm'),
+      headers: _headers,
+    );
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode == 200) {
+      notifyDataChanged();
+      return Order.fromMap(Map<String, dynamic>.from(data['order'] as Map));
+    }
+    throw Exception((data['error'] as String?) ?? 'Order confirmation failed');
+  }
+
+  Future<List<Order>> getMyOrders() async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/orders/my'),
+      headers: _headers,
+    );
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as List<dynamic>;
+      return data.map((e) => Order.fromMap(Map<String, dynamic>.from(e as Map))).toList();
+    }
+    throw Exception('Failed to load orders');
+  }
+
+  Future<void> updateOpportunityStatus(String id, String status) async {
+    final response = await http.patch(
+      Uri.parse('$_baseUrl/opportunities/$id/status'),
+      headers: _headers,
+      body: jsonEncode({'status': status}),
+    );
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception((data['error'] as String?) ?? 'Failed to update status');
+    }
+    notifyDataChanged();
   }
 
   // Courses / Formations
@@ -1157,6 +1231,29 @@ class ApiService extends ChangeNotifier {
       return jsonDecode(res.body) as Map<String, dynamic>;
     }
     throw Exception('AI analyze failed: ${res.statusCode} ${res.body}');
+  }
+
+  /// Historique persisté des conversations IA (serveur).
+  Future<List<Map<String, dynamic>>> getAiHistory() async {
+    final res = await http.get(
+      Uri.parse('$_baseUrl/ai/history'),
+      headers: _headers,
+    );
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final data = jsonDecode(res.body) as List<dynamic>;
+      return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    throw Exception('AI history failed: ${res.statusCode} ${res.body}');
+  }
+
+  Future<void> clearAiHistory() async {
+    final res = await http.delete(
+      Uri.parse('$_baseUrl/ai/history'),
+      headers: _headers,
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('AI history clear failed: ${res.statusCode}');
+    }
   }
 
 }

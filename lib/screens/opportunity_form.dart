@@ -40,6 +40,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
 
   OpportunityType _selectedType = OpportunityType.emploi;
   String _selectedMaterialMode = 'both';
+  String _selectedStatus = 'approved';
   bool _isUploading = false;
   String? _uploadingField;
 
@@ -140,6 +141,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
     if (opp != null) {
       _selectedType = opp.type;
       _selectedMaterialMode = opp.materialMode ?? 'both';
+      _selectedStatus = opp.status;
     }
   }
 
@@ -235,6 +237,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
       googleFormUrl: _googleFormController.text.trim().isEmpty
           ? null
           : _googleFormController.text.trim(),
+      status: _selectedStatus,
     );
 
     try {
@@ -263,6 +266,7 @@ class _OpportunityFormState extends State<OpportunityForm> {
           'googleFormUrl': newOpp.googleFormUrl,
           'phoneNumber': newOpp.phoneNumber,
           'whatsappNumber': newOpp.whatsappNumber,
+          'status': newOpp.status,
         });
       }
       if (mounted) Navigator.pop(context);
@@ -378,6 +382,30 @@ class _OpportunityFormState extends State<OpportunityForm> {
                   }
                 },
               ),
+              if (_selectedType == OpportunityType.emploi) ...[
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedStatus,
+                  decoration: InputDecoration(
+                    labelText: l10n.publicationStatus,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'approved',
+                      child: Text(l10n.published),
+                    ),
+                    DropdownMenuItem(
+                      value: 'pending',
+                      child: Text(l10n.pendingValidation),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _selectedStatus = value);
+                    }
+                  },
+                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _titleController,

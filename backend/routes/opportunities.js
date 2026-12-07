@@ -2,10 +2,11 @@ const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
 const { queries, run } = require('../database/db');
-const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const { authenticateToken, optionalAuth, requireAdmin } = require('../middleware/auth');
 
 const TYPES = ['emploi', 'formation', 'materiel', 'marche'];
 const MODES = ['achat', 'location', 'both'];
+const STATUSES = ['pending', 'approved', 'rejected'];
 const PURCHASABLE_TYPES = new Set(['materiel', 'marche']);
 
 function parseImageUrls(opp) {
@@ -65,29 +66,40 @@ function normalizeOpportunity(body, existing = {}) {
     materialMode = 'achat';
   }
 
+  // Validation avant publication : 'pending' masque l'annonce aux non-admins.
+  let status = existing.status || 'approved';
+  if (body.status !== undefined) {
+    if (!STATUSES.includes(body.status)) return { error: 'Invalid status' };
+    status = body.status;
+  }
+
   return {
     data: {
       type,
       price,
       quantity,
       material_mode: materialMode,
+      status,
     },
   };
 }
 
 // GET /api/opportunities
-router.get('/', async (req, res) => {
+// Public : uniquement les annonces approuvées. Les admins voient aussi les
+// annonces en attente de validation (pending) ou rejetées (rejected).
+router.get('/', optionalAuth, async (req, res) => {
   try {
     const { type, search } = req.query;
+    const approvedOnly = !(req.user && req.user.isAdmin);
     let opportunities;
 
     if (search) {
       const term = `%${search}%`;
-      opportunities = await queries.searchOpportunities(term);
+      opportunities = await queries.searchOpportunities(term, approvedOnly);
     } else if (type) {
-      opportunities = await queries.getOpportunitiesByType(type);
+      opportunities = await queries.getOpportunitiesByType(type, approvedOnly);
     } else {
-      opportunities = await queries.getAllOpportunities();
+      opportunities = await queries.getAllOpportunities(approvedOnly);
     }
 
     res.json(opportunities.map(parseOpp));
@@ -157,6 +169,7 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
       google_form_url: googleFormUrl || null,
       phone_number: phoneNumber || null,
       whatsapp_number: whatsappNumber || null,
+      status: data.status,
       created_by: req.user.id
     });
 
@@ -215,11 +228,30 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
       google_form_url: googleFormUrl !== undefined ? googleFormUrl : existing.google_form_url,
       phone_number: phoneNumber !== undefined ? phoneNumber : existing.phone_number,
       whatsapp_number: whatsappNumber !== undefined ? whatsappNumber : existing.whatsapp_number,
+      status: data.status,
     }, req.params.id);
 
     res.json({ message: 'Opportunity updated' });
   } catch (error) {
     console.error('Update opportunity error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PATCH /api/opportunities/:id/status (admin) - validation avant publication
+router.patch('/:id/status', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Invalid status' });
+    }
+    const existing = await queries.getOpportunityById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Opportunity not found' });
+
+    await queries.updateOpportunityStatus(status, req.params.id);
+    res.json({ message: 'Status updated', status });
+  } catch (error) {
+    console.error('Update opportunity status error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

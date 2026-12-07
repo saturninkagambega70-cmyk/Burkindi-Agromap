@@ -116,10 +116,27 @@ class _AdminDashboardState extends State<AdminDashboard>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Text(o.organization, maxLines: 1),
+                subtitle: Text(
+                  '${o.organization}'
+                  '${o.status == 'pending' ? ' • En attente de validation' : ''}',
+                  maxLines: 1,
+                ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (o.status == 'pending')
+                      IconButton(
+                        icon: const Icon(Icons.check_circle,
+                            color: AppColors.success),
+                        tooltip: 'Approuver',
+                        onPressed: () async {
+                          await ApiService().updateOpportunityStatus(
+                            o.id,
+                            'approved',
+                          );
+                          _refresh();
+                        },
+                      ),
                     IconButton(
                       icon: const Icon(Icons.edit, color: AppColors.info),
                       onPressed: () {

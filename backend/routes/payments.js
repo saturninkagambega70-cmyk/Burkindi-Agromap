@@ -9,6 +9,7 @@ const {
   initiatePayment,
   verifyWebhook,
 } = require('../services/paymentProviders');
+const orderService = require('../services/orderService');
 
 const ERROR_STATUS = {
   INVALID_METHOD: 400,
@@ -43,6 +44,10 @@ async function finalizeCompletedPayment(paymentId, providerReference) {
       );
     }
   }
+  // Synchronise la commande miroir (suivi « Mes commandes »).
+  if (payment.reference) {
+    await queries.markOrderPaidByReference(payment.reference);
+  }
   return queries.getPaymentById(paymentId);
 }
 
@@ -67,6 +72,9 @@ router.post('/', authenticateToken, async (req, res) => {
     if (!['materiel', 'marche'].includes(opportunity.type)) {
       return res.status(400).json({ error: 'Only market products and equipment can be purchased. Jobs and trainings are free.' });
     }
+    if (opportunity.status && opportunity.status !== 'approved') {
+      return res.status(400).json({ error: 'This item is not available' });
+    }
 
     const availableQuantity = Number(opportunity.quantity ?? 1);
     if (availableQuantity <= 0) {
@@ -82,7 +90,6 @@ router.post('/', authenticateToken, async (req, res) => {
     if (!(unitPrice > 0)) {
       return res.status(400).json({ error: 'No administrator-fixed price is set for this item' });
     }
-    const amount = unitPrice * requestedQuantity;
 
     let selectedMode = 'achat';
     if (opportunity.type === 'materiel') {
@@ -102,6 +109,16 @@ router.post('/', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'A phone number is required for mobile money payments' });
     }
 
+    // Durée de location (jours) — uniquement pour le mode 'location'.
+    let durationDays = null;
+    if (selectedMode === 'location') {
+      durationDays = req.body.durationDays == null ? 1 : Number(req.body.durationDays);
+      if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 365) {
+        return res.status(400).json({ error: 'Rental duration must be an integer between 1 and 365 days' });
+      }
+    }
+    const amount = unitPrice * requestedQuantity * (selectedMode === 'location' ? durationDays : 1);
+
     const reference = `AGM-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const result = await initiatePayment({ method, amount, reference, phone: payerPhone });
 
@@ -114,6 +131,7 @@ router.post('/', authenticateToken, async (req, res) => {
       opportunity_title: opportunity.title,
       amount,
       quantity: requestedQuantity,
+      duration_days: durationDays,
       method,
       mode: selectedMode,
       status: result.status,
@@ -122,6 +140,32 @@ router.post('/', authenticateToken, async (req, res) => {
       checkout_url: result.checkoutUrl,
       phone: payerPhone || null,
     });
+
+    // Commande miroir pour le suivi « Mes commandes ».
+    try {
+      await orderService.recordPaymentAsOrder({
+        user: { id: req.user.id, name: req.user.name || user?.name },
+        reference,
+        paymentStatus: result.status,
+        item: {
+          method,
+          phone: payerPhone || null,
+          providerReference: result.providerReference,
+          checkoutUrl: result.checkoutUrl,
+          opportunityId: opportunity.id,
+          title: opportunity.title,
+          type: opportunity.type,
+          mode: selectedMode,
+          quantity: requestedQuantity,
+          durationDays,
+          unitPrice,
+          amount,
+        },
+      });
+    } catch (orderErr) {
+      // Ne pas faire échouer le paiement si la commande miroir échoue.
+      console.error('Mirror order creation failed:', orderErr);
+    }
 
     let payment = await queries.getPaymentById(id);
     if (result.status === 'completed') {
@@ -161,19 +205,32 @@ router.post('/webhook/:provider', async (req, res) => {
     const purchase = req.body.reference
       ? await queries.getFormationPurchaseByReference(req.body.reference)
       : null;
-    if (!purchase) {
+    if (purchase) {
+      await queries.updateFormationPurchaseStatus(
+        result.status,
+        result.providerReference,
+        purchase.id,
+      );
+      return res.json({
+        received: true,
+        status: result.status,
+        accessGranted: result.status === 'completed',
+      });
+    }
+
+    // Commande panier (orders) payée via /api/orders/:id/pay.
+    const order = req.body.reference
+      ? await queries.getOrderByReference(req.body.reference)
+      : null;
+    if (!order) {
       return res.status(404).json({ error: 'Payment reference not found' });
     }
-    await queries.updateFormationPurchaseStatus(
-      result.status,
-      result.providerReference,
-      purchase.id,
-    );
-    return res.json({
-      received: true,
-      status: result.status,
-      accessGranted: result.status === 'completed',
-    });
+    if (result.status === 'completed') {
+      await orderService.finalizeOrderPayment(order.id);
+    } else {
+      await queries.updateOrderStatus(orderService.mapOrderStatus(result.status), order.id);
+    }
+    return res.json({ received: true, status: result.status });
   } catch (error) {
     return handleError(res, error);
   }

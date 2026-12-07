@@ -227,6 +227,24 @@ class AppLocalizations {
   // Notifications
   String get myNotifications => translate('myNotifications');
   String get myCertificates => translate('myCertificates');
+  String get cart => translate('cart');
+  String get cartEmpty => translate('cartEmpty');
+  String get addToCart => translate('addToCart');
+  String get addedToCart => translate('addedToCart');
+  String get checkout => translate('checkout');
+  String get myOrders => translate('myOrders');
+  String get noOrders => translate('noOrders');
+  String get orderConfirmed => translate('orderConfirmed');
+  String get items => translate('items');
+  String get days => translate('days');
+  String get rentalDuration => translate('rentalDuration');
+  String get allCities => translate('allCities');
+  String get last7Days => translate('last7Days');
+  String get last30Days => translate('last30Days');
+  String get published => translate('published');
+  String get pendingValidation => translate('pendingValidation');
+  String get approve => translate('approve');
+  String get publicationStatus => translate('publicationStatus');
   String get markAllRead => translate('markAllRead');
   String get noNotifications => translate('noNotifications');
   String get unreadNotifications => translate('unreadNotifications');

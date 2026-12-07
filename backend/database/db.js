@@ -78,6 +78,7 @@ async function initDB() {
         google_form_url TEXT,
         phone_number TEXT,
         whatsapp_number TEXT,
+        status TEXT DEFAULT 'approved',
         created_by TEXT REFERENCES users(id),
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -305,6 +306,52 @@ async function initDB() {
         UNIQUE(user_id, formation_id)
       );
 
+      -- Commandes multi-articles (marché & matériel) : une commande regroupe
+      -- un ou plusieurs produits achetés ou loués en une seule transaction.
+      CREATE TABLE IF NOT EXISTS orders (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        user_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'processing', 'paid', 'failed', 'cancelled')),
+        total_amount REAL NOT NULL,
+        item_count INTEGER NOT NULL DEFAULT 0,
+        method TEXT,
+        phone TEXT,
+        reference TEXT UNIQUE,
+        provider_reference TEXT,
+        checkout_url TEXT,
+        stock_decremented INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS order_items (
+        id TEXT PRIMARY KEY,
+        order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        opportunity_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        type TEXT NOT NULL,
+        mode TEXT,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        duration_days INTEGER,
+        unit_price REAL NOT NULL,
+        amount REAL NOT NULL
+      );
+
+      -- Historique persisté des conversations avec l'agent IA.
+      CREATE TABLE IF NOT EXISTS ai_messages (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id),
+        role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+        content TEXT NOT NULL,
+        image_url TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id);
+      CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+      CREATE INDEX IF NOT EXISTS idx_ai_messages_user ON ai_messages(user_id, created_at);
+
       CREATE INDEX IF NOT EXISTS idx_paid_formation_videos_formation ON paid_formation_videos(formation_id);
       CREATE INDEX IF NOT EXISTS idx_formation_purchases_user ON formation_purchases(user_id);
       CREATE INDEX IF NOT EXISTS idx_formation_purchases_formation ON formation_purchases(formation_id);
@@ -333,8 +380,10 @@ async function initDB() {
   await ensureColumn('opportunities', 'google_form_url', 'TEXT');
   await ensureColumn('opportunities', 'quantity', 'INTEGER DEFAULT 1');
   await ensureColumn('opportunities', 'image_urls', 'TEXT');
+  await ensureColumn('opportunities', 'status', "TEXT DEFAULT 'approved'");
   await ensureColumn('payments', 'quantity', 'INTEGER NOT NULL DEFAULT 1');
   await ensureColumn('payments', 'stock_decremented', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn('payments', 'duration_days', 'INTEGER');
 
   // The first schema used CHECK(type IN (..., 'ferme', ...)) and later added
   // NGO projects. SQLite cannot alter a CHECK constraint or drop a column
@@ -491,27 +540,41 @@ const queries = {
   getAllUsers: () => all('SELECT id, name, email, phone, location, is_admin, avatar_url, created_at FROM users'),
 
   // Opportunities
-  getAllOpportunities: () => all('SELECT * FROM opportunities ORDER BY created_at DESC'),
+  getAllOpportunities: (approvedOnly = false) => all(
+    approvedOnly
+      ? `SELECT * FROM opportunities WHERE COALESCE(status, 'approved') = 'approved' ORDER BY created_at DESC`
+      : 'SELECT * FROM opportunities ORDER BY created_at DESC'
+  ),
   getOpportunityById: (id) => get('SELECT * FROM opportunities WHERE id = ?', [id]),
-  getOpportunitiesByType: (type) => all('SELECT * FROM opportunities WHERE type = ? ORDER BY created_at DESC', [type]),
-  searchOpportunities: (term) => all(
-    `SELECT * FROM opportunities WHERE title LIKE ? OR organization LIKE ? OR description LIKE ? OR location LIKE ? ORDER BY created_at DESC`,
+  getOpportunitiesByType: (type, approvedOnly = false) => all(
+    approvedOnly
+      ? `SELECT * FROM opportunities WHERE type = ? AND COALESCE(status, 'approved') = 'approved' ORDER BY created_at DESC`
+      : 'SELECT * FROM opportunities WHERE type = ? ORDER BY created_at DESC',
+    [type]
+  ),
+  searchOpportunities: (term, approvedOnly = false) => all(
+    approvedOnly
+      ? `SELECT * FROM opportunities WHERE COALESCE(status, 'approved') = 'approved' AND (title LIKE ? OR organization LIKE ? OR description LIKE ? OR location LIKE ?) ORDER BY created_at DESC`
+      : `SELECT * FROM opportunities WHERE title LIKE ? OR organization LIKE ? OR description LIKE ? OR location LIKE ? ORDER BY created_at DESC`,
     [term, term, term, term]
   ),
+  updateOpportunityStatus: (status, id) => run(
+    'UPDATE opportunities SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, id]
+  ),
   createOpportunity: (opp) => run(
-    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, quantity, requirements, skills, icon, latitude, longitude, image_url, image_urls, video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO opportunities (id, title, description, location, organization, type, price, material_mode, quantity, requirements, skills, icon, latitude, longitude, image_url, image_urls, video_url, pdf_url, ppt_url, google_form_url, phone_number, whatsapp_number, status, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [opp.id, opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
      opp.material_mode, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
      opp.longitude, opp.image_url, opp.image_urls, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
-     opp.phone_number, opp.whatsapp_number, opp.created_by]
+     opp.phone_number, opp.whatsapp_number, opp.status || 'approved', opp.created_by]
   ),
   updateOpportunity: (opp, id) => run(
-    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, quantity = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, image_urls = ?, video_url = ?, pdf_url = ?, ppt_url = ?, google_form_url = ?, phone_number = ?, whatsapp_number = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    `UPDATE opportunities SET title = ?, description = ?, location = ?, organization = ?, type = ?, price = ?, material_mode = ?, quantity = ?, requirements = ?, skills = ?, icon = ?, latitude = ?, longitude = ?, image_url = ?, image_urls = ?, video_url = ?, pdf_url = ?, ppt_url = ?, google_form_url = ?, phone_number = ?, whatsapp_number = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [opp.title, opp.description, opp.location, opp.organization, opp.type, opp.price,
      opp.material_mode, opp.quantity, opp.requirements, opp.skills, opp.icon, opp.latitude,
      opp.longitude, opp.image_url, opp.image_urls, opp.video_url, opp.pdf_url, opp.ppt_url, opp.google_form_url,
-     opp.phone_number, opp.whatsapp_number, id]
+     opp.phone_number, opp.whatsapp_number, opp.status || 'approved', id]
   ),
   deleteOpportunity: (id) => run('DELETE FROM opportunities WHERE id = ?', [id]),
 
@@ -536,10 +599,10 @@ const queries = {
 
   // Payments
   createPayment: (p) => run(
-    `INSERT INTO payments (id, user_id, user_name, opportunity_id, opportunity_title, amount, quantity, method, mode, status, reference, provider_reference, checkout_url, phone)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO payments (id, user_id, user_name, opportunity_id, opportunity_title, amount, quantity, duration_days, method, mode, status, reference, provider_reference, checkout_url, phone)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [p.id, p.user_id, p.user_name, p.opportunity_id, p.opportunity_title, p.amount, p.quantity || 1,
-     p.method, p.mode, p.status, p.reference, p.provider_reference, p.checkout_url, p.phone]
+     p.duration_days || null, p.method, p.mode, p.status, p.reference, p.provider_reference, p.checkout_url, p.phone]
   ),
   getPaymentById: (id) => get('SELECT * FROM payments WHERE id = ?', [id]),
   getPaymentByReference: (reference) => get('SELECT * FROM payments WHERE reference = ?', [reference]),
@@ -753,6 +816,51 @@ const queries = {
   // Stats
   getStats: () => all('SELECT key, value FROM stats'),
   upsertStat: (key, value) => run('INSERT OR REPLACE INTO stats (key, value) VALUES (?, ?)', [key, value]),
+
+  // Orders (commandes marché & matériel)
+  createOrder: (o) => run(
+    `INSERT INTO orders (id, user_id, user_name, status, total_amount, item_count)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [o.id, o.user_id, o.user_name, o.status || 'pending', o.total_amount, o.item_count || 0]
+  ),
+  createOrderItem: (item) => run(
+    `INSERT INTO order_items (id, order_id, opportunity_id, title, type, mode, quantity, duration_days, unit_price, amount)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [item.id, item.order_id, item.opportunity_id, item.title, item.type, item.mode || null,
+     item.quantity || 1, item.duration_days || null, item.unit_price, item.amount]
+  ),
+  getOrderById: (id) => get('SELECT * FROM orders WHERE id = ?', [id]),
+  getOrderByReference: (reference) => get('SELECT * FROM orders WHERE reference = ?', [reference]),
+  getOrderItems: (orderId) => all('SELECT * FROM order_items WHERE order_id = ?', [orderId]),
+  getUserOrders: (userId) => all('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC', [userId]),
+  getAllOrders: () => all('SELECT * FROM orders ORDER BY created_at DESC'),
+  updateOrderPayment: (o, id) => run(
+    `UPDATE orders SET method = ?, phone = ?, reference = ?, provider_reference = ?,
+       checkout_url = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    [o.method || null, o.phone || null, o.reference || null, o.provider_reference || null,
+     o.checkout_url || null, o.status, id]
+  ),
+  updateOrderStatus: (status, id) => run(
+    'UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, id]
+  ),
+  claimOrderStock: (id) => run(
+    'UPDATE orders SET stock_decremented = 1 WHERE id = ? AND stock_decremented = 0', [id]
+  ),
+  markOrderPaidByReference: (reference) => run(
+    `UPDATE orders SET status = 'paid', stock_decremented = 1, updated_at = CURRENT_TIMESTAMP
+     WHERE reference = ? AND status <> 'paid'`, [reference]
+  ),
+
+  // AI conversation history
+  addAiMessage: (m) => run(
+    'INSERT INTO ai_messages (id, user_id, role, content, image_url) VALUES (?, ?, ?, ?, ?)',
+    [m.id, m.user_id, m.role, m.content, m.image_url || null]
+  ),
+  getAiMessages: (userId, limit = 100) => all(
+    'SELECT id, role, content, image_url, created_at FROM ai_messages WHERE user_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ?',
+    [userId, limit]
+  ),
+  clearAiMessages: (userId) => run('DELETE FROM ai_messages WHERE user_id = ?', [userId]),
 };
 
 module.exports = { db, run, get, all, initDB, queries };

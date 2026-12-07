@@ -27,6 +27,9 @@ class _OpportunitiesListScreenState extends State<OpportunitiesListScreen> {
   late Future<List<Opportunity>> _future;
   OpportunityType? _selectedType;
   String _searchQuery = '';
+  String? _selectedCity;
+  int? _dateDays; // null = toutes dates, sinon 7 ou 30
+  List<String> _cities = const [];
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -39,7 +42,15 @@ class _OpportunitiesListScreenState extends State<OpportunitiesListScreen> {
   void _load() {
     // Une seule requête au serveur : les filtres/la recherche
     // sont appliqués ensuite côté client.
-    _future = ApiService().getOpportunities();
+    _future = ApiService().getOpportunities().then((list) {
+      _cities = list
+          .map((o) => o.location.trim())
+          .where((l) => l.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+      return list;
+    });
   }
 
   @override
@@ -50,6 +61,10 @@ class _OpportunitiesListScreenState extends State<OpportunitiesListScreen> {
 
   List<Opportunity> _applyFilters(List<Opportunity> all) {
     final query = _searchQuery.trim().toLowerCase();
+    final city = _selectedCity?.toLowerCase();
+    final cutoff = _dateDays == null
+        ? null
+        : DateTime.now().subtract(Duration(days: _dateDays!));
     return all.where((o) {
       final matchesType = _selectedType == null || o.type == _selectedType;
       final matchesSearch =
@@ -57,7 +72,11 @@ class _OpportunitiesListScreenState extends State<OpportunitiesListScreen> {
           o.title.toLowerCase().contains(query) ||
           o.organization.toLowerCase().contains(query) ||
           o.location.toLowerCase().contains(query);
-      return matchesType && matchesSearch;
+      final matchesCity =
+          city == null || o.location.toLowerCase().contains(city);
+      final matchesDate = cutoff == null ||
+          (o.createdAt != null && o.createdAt!.isAfter(cutoff));
+      return matchesType && matchesSearch && matchesCity && matchesDate;
     }).toList();
   }
 
@@ -170,6 +189,84 @@ class _OpportunitiesListScreenState extends State<OpportunitiesListScreen> {
                           onTap: () => setState(
                             () => _selectedType = OpportunityType.marche,
                           ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Filtres ville + date de publication
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        if (_cities.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            decoration: BoxDecoration(
+                              color: _selectedCity == null
+                                  ? AppColors.primaryDark
+                                  : AppColors.white,
+                              border: Border.all(
+                                color: AppColors.primaryDark,
+                                width: 2,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _selectedCity,
+                                hint: Text(
+                                  l10n.allCities,
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: _selectedCity == null
+                                        ? AppColors.white
+                                        : AppColors.primaryDark,
+                                  ),
+                                ),
+                                icon: Icon(
+                                  Icons.arrow_drop_down,
+                                  color: _selectedCity == null
+                                      ? AppColors.white
+                                      : AppColors.primaryDark,
+                                ),
+                                style: AppTextStyles.caption.copyWith(
+                                  color: _selectedCity == null
+                                      ? AppColors.white
+                                      : AppColors.primaryDark,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                items: _cities
+                                    .map(
+                                      (city) => DropdownMenuItem(
+                                        value: city,
+                                        child: Text(city),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) => setState(
+                                  () => _selectedCity = value,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (_cities.isNotEmpty) const SizedBox(width: 8),
+                        _FilterChip(
+                          label: l10n.all,
+                          isSelected: _dateDays == null,
+                          onTap: () => setState(() => _dateDays = null),
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterChip(
+                          label: l10n.last7Days,
+                          isSelected: _dateDays == 7,
+                          onTap: () => setState(() => _dateDays = 7),
+                        ),
+                        const SizedBox(width: 8),
+                        _FilterChip(
+                          label: l10n.last30Days,
+                          isSelected: _dateDays == 30,
+                          onTap: () => setState(() => _dateDays = 30),
                         ),
                       ],
                     ),
