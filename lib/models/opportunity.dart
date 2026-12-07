@@ -32,6 +32,11 @@ class Opportunity {
   final String? phoneNumber;
   final String? whatsappNumber;
 
+  /// 'pending', 'approved' or 'rejected'. Pending/rejected listings are only
+  /// visible to admins.
+  final String status;
+  final DateTime? createdAt;
+
   Opportunity({
     required this.id,
     required this.title,
@@ -55,6 +60,8 @@ class Opportunity {
     this.googleFormUrl,
     this.phoneNumber,
     this.whatsappNumber,
+    this.status = 'approved',
+    this.createdAt,
   });
 
   bool get isPayable =>
@@ -65,11 +72,17 @@ class Opportunity {
   bool get isFree =>
       type == OpportunityType.emploi || type == OpportunityType.formation;
 
-  /// Marché & matériel : achat uniquement (pas de location).
   bool get canBuy =>
-      type == OpportunityType.marche || type == OpportunityType.materiel;
+      type == OpportunityType.marche ||
+      materialMode == null ||
+      materialMode == 'both' ||
+      materialMode == 'achat';
 
-  bool get canRent => false;
+  bool get canRent =>
+      type == OpportunityType.materiel &&
+      (materialMode == null ||
+          materialMode == 'both' ||
+          materialMode == 'location');
 
   bool get isOutOfStock => isPayable && quantity != null && quantity! <= 0;
 
@@ -85,7 +98,8 @@ class Opportunity {
   String? get formattedPrice =>
       price == null ? null : '${price!.toStringAsFixed(0)} FCFA';
 
-  String get defaultMaterialMode => 'achat';
+  String get defaultMaterialMode =>
+      type == OpportunityType.marche ? 'achat' : (canRent ? 'location' : 'achat');
 
   /// Google Form URL, normalized so users can open it even if the admin
   /// forgot to type "https://".
@@ -122,6 +136,8 @@ class Opportunity {
       'google_form_url': googleFormUrl,
       'phone_number': phoneNumber,
       'whatsapp_number': whatsappNumber,
+      'status': status,
+      'created_at': createdAt?.toIso8601String(),
     };
   }
 
@@ -149,6 +165,10 @@ class Opportunity {
       googleFormUrl: map['google_form_url'] as String?,
       phoneNumber: map['phone_number'] as String?,
       whatsappNumber: map['whatsapp_number'] as String?,
+      status: map['status'] as String? ?? 'approved',
+      createdAt: map['created_at'] != null
+          ? DateTime.tryParse(map['created_at'] as String)
+          : null,
     );
   }
 

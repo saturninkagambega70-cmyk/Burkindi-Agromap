@@ -6,7 +6,9 @@ import '../models/user.dart';
 import '../services/api_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'profile_screen.dart';
+import 'cart_screen.dart';
 import 'opportunities_list_screen.dart';
+import '../services/cart_service.dart';
 import '../l10n/app_localizations.dart';
 
 /// Home/Dashboard screen content for use inside MainNavigation
@@ -59,16 +61,44 @@ class HomeScreenContent extends StatelessWidget {
                             ),
                           ],
                         ),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute<dynamic>(
-                                builder: (context) => const ProfileScreen(),
-                              ),
-                            );
-                          },
-                          child: CircleAvatar(
+                        Row(
+                          children: [
+                            // Panier
+                            AnimatedBuilder(
+                              animation: CartService.instance,
+                              builder: (context, _) {
+                                final count = CartService.instance.count;
+                                return IconButton(
+                                  icon: Badge(
+                                    isLabelVisible: count > 0,
+                                    label: Text('$count'),
+                                    child: const Icon(
+                                      Icons.shopping_cart_outlined,
+                                      color: AppColors.white,
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute<dynamic>(
+                                        builder: (context) =>
+                                            const CartScreen(),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute<dynamic>(
+                                    builder: (context) => const ProfileScreen(),
+                                  ),
+                                );
+                              },
+                              child: CircleAvatar(
                             radius: 24,
                             backgroundColor: AppColors.white.withAlpha(51),
                              backgroundImage:
@@ -89,7 +119,9 @@ class HomeScreenContent extends StatelessWidget {
                                     size: 28,
                                   )
                                 : null,
-                          ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

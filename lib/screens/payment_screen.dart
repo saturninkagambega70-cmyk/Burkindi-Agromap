@@ -30,6 +30,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   PaymentMethod _method = PaymentMethod.orangeMoney;
   late String _mode;
   late int _quantity;
+  int _durationDays = 1;
   bool _isLoading = false;
 
   final TextEditingController _phoneController = TextEditingController();
@@ -76,6 +77,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         mode: _mode,
         phone: _phoneController.text.trim(),
         quantity: _quantity,
+        durationDays: _mode == 'location' ? _durationDays : null,
       );
       if (!mounted) return;
       await _showReceipt(payment, l10n);
@@ -99,8 +101,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   String _formatAmount(double amount) => '${amount.toStringAsFixed(0)} FCFA';
 
-  double get _totalAmount =>
-      (widget.opportunity.price ?? 0) * _quantity;
+  double get _totalAmount => (widget.opportunity.price ?? 0) *
+      _quantity *
+      (_mode == 'location' ? _durationDays : 1);
 
   Future<void> _showReceipt(Payment payment, AppLocalizations l10n) async {
     await showDialog<void>(
@@ -172,6 +175,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final opp = widget.opportunity;
+    final canChooseMode = opp.canBuy && opp.canRent;
 
     return Scaffold(
       backgroundColor: AppColors.cream,
@@ -184,7 +188,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _summaryCard(opp, l10n),
+            _summaryCard(opp, l10n, canChooseMode),
             const SizedBox(height: 16),
             const SizedBox(height: 8),
             Text(l10n.paymentMethod, style: AppTextStyles.h3),
@@ -239,7 +243,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
-  Widget _summaryCard(Opportunity opp, AppLocalizations l10n) {
+  Widget _summaryCard(
+    Opportunity opp,
+    AppLocalizations l10n,
+    bool canChooseMode,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -302,6 +310,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
+          if (_mode == 'location') ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(l10n.rentalDuration, style: AppTextStyles.caption),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: _durationDays > 1
+                          ? () => setState(() => _durationDays--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text('$_durationDays ${l10n.days}',
+                        style: AppTextStyles.bodyBold),
+                    IconButton(
+                      onPressed: _durationDays < 365
+                          ? () => setState(() => _durationDays++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
           const Divider(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -313,6 +348,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          if (canChooseMode)
+            DropdownButtonFormField<String>(
+              initialValue: _mode,
+              decoration: InputDecoration(
+                labelText: l10n.materialMode,
+                filled: true,
+                fillColor: AppColors.cream,
+              ),
+              items: [
+                if (opp.canRent)
+                  DropdownMenuItem(value: 'location', child: Text(l10n.rent)),
+                if (opp.canBuy)
+                  DropdownMenuItem(value: 'achat', child: Text(l10n.buy)),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _mode = value);
+              },
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(l10n.materialMode, style: AppTextStyles.caption),
+                Text(
+                  _mode == 'achat' ? l10n.buy : l10n.rent,
+                  style: AppTextStyles.bodyBold,
+                ),
+              ],
+            ),
         ],
       ),
     );

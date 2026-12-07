@@ -40,6 +40,25 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   void initState() {
     super.initState();
     _initTts();
+    _loadHistory();
+  }
+
+  /// Charge l'historique persisté des conversations (table ai_messages).
+  Future<void> _loadHistory() async {
+    try {
+      final history = await ApiService().getAiHistory();
+      if (!mounted || history.isEmpty) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(history.map((m) => {
+                'role': m['role']?.toString() ?? 'assistant',
+                'content': m['content']?.toString() ?? '',
+              }));
+      });
+    } catch (_) {
+      // Historique indisponible : on démarre avec une conversation vide.
+    }
   }
 
   Future<void> _initTts() async {
@@ -261,6 +280,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             onPressed: () async {
               await _stopSpeaking();
               setState(() => _messages.clear());
+              try {
+                await ApiService().clearAiHistory();
+              } catch (_) {
+                // L'historique local est déjà effacé.
+              }
             },
           ),
         ],

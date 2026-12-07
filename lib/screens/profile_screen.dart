@@ -12,6 +12,8 @@ import 'settings_pages.dart';
 import 'help_screen.dart';
 import 'notifications_screen.dart';
 import 'courses/certificates_screen.dart';
+import 'orders_screen.dart';
+import 'cart_screen.dart';
 import '../providers/auth_provider.dart';
 import '../l10n/app_localizations.dart';
 
@@ -304,6 +306,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: [
                   const Divider(),
                   const SizedBox(height: 20),
+                  _buildSettingsTile(
+                    Icons.shopping_bag_outlined,
+                    l10n.myOrders,
+                    () => Navigator.push(
+                      context,
+                      MaterialPageRoute<dynamic>(
+                        builder: (context) => const OrdersScreen(),
+                      ),
+                    ),
+                  ),
+                  _buildSettingsTile(
+                    Icons.shopping_cart_outlined,
+                    l10n.cart,
+                    () => Navigator.push(
+                      context,
+                      MaterialPageRoute<dynamic>(
+                        builder: (context) => const CartScreen(),
+                      ),
+                    ),
+                  ),
                   _buildSettingsTile(
                     Icons.notifications_outlined,
                     l10n.myNotifications,

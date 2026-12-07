@@ -121,7 +121,7 @@ void main() {
       expect(opportunity.skills, ['Agriculture', 'Gestion']);
     });
 
-    test('should read administrator-fixed price for paid equipment (buy only)', () {
+    test('should read administrator-fixed price for paid equipment (buy or rent)', () {
       final opportunity = Opportunity.fromMap(<String, dynamic>{
         'id': 'material-1',
         'title': 'Tracteur',
@@ -139,7 +139,8 @@ void main() {
       expect(opportunity.isPayable, isTrue);
       expect(opportunity.formattedPrice, '25000 FCFA');
       expect(opportunity.canBuy, isTrue);
-      expect(opportunity.canRent, isFalse);
+      expect(opportunity.canRent, isTrue);
+      expect(opportunity.defaultMaterialMode, 'location');
     });
   });
 
