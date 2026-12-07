@@ -26,6 +26,9 @@ const { initDB } = require('./database/db');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Needed on Render/proxies so rate limiting sees the real client IP.
+app.set('trust proxy', 1);
+
 // Logger
 const logger = winston.createLogger({
   level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',

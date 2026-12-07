@@ -11,7 +11,7 @@ const hashPassword = (password) => bcrypt.hashSync(password, 10);
 const generateToken = (user) => jwt.sign(
   { id: user.id, email: user.email, isAdmin: user.is_admin === 1 },
   process.env.JWT_SECRET,
-  { expiresIn: process.env.JWT_EXPIRES_IN }
+  { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
 );
 
 // POST /api/auth/signup
