@@ -126,6 +126,54 @@ class HomeScreenContent extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            // Conteneur apprentissage / historique
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: InkWell(
+                onTap: () => onNavigate(2),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.primaryLight.withAlpha(60)),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withAlpha(10), blurRadius: 8, offset: const Offset(0, 2)),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.accentOrange.withAlpha(25),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.school, color: AppColors.accentOrange),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Mes formations en ligne', style: AppTextStyles.bodyBold),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Continuez votre apprentissage et consultez votre historique.',
+                              style: AppTextStyles.small.copyWith(color: AppColors.grayMedium),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, color: AppColors.grayMedium),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 20),
             // Statistics Section
             FutureBuilder<Map<String, dynamic>>(

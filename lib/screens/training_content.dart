@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../widgets/course_card.dart';
 import '../l10n/app_localizations.dart';
 import 'courses/course_detail_screen.dart';
+import 'courses/certificates_screen.dart';
 import 'formations/paid_formation_detail_screen.dart';
 
 class TrainingScreenContent extends StatefulWidget {
@@ -20,11 +21,28 @@ class TrainingScreenContent extends StatefulWidget {
 
 class _TrainingScreenContentState extends State<TrainingScreenContent> {
   late final TextEditingController _searchController;
+  List<Course> _courses = [];
+  List<PaidFormation> _premium = [];
+  List<Enrollment> _enrollments = [];
+  List<FormationPurchase> _purchases = [];
+  bool _loading = true;
+  bool _showHistory = false;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: widget.initialSearchQuery);
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrainingScreenContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final q = widget.initialSearchQuery;
+    if (q != null && q != oldWidget.initialSearchQuery) {
+      _searchController.text = q;
+      setState(() {});
+    }
   }
 
   @override
@@ -33,13 +51,53 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
     super.dispose();
   }
 
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    var courses = <Course>[];
+    var premium = <PaidFormation>[];
+    var enrollments = <Enrollment>[];
+    var purchases = <FormationPurchase>[];
+    try { courses = await ApiService().getCourses(); } catch (_) {}
+    try { premium = await ApiService().getPaidFormations(); } catch (_) {}
+    try { enrollments = await ApiService().getMyEnrollments(); } catch (_) {}
+    try { purchases = await ApiService().getMyFormationPurchases(); } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _courses = courses;
+      _premium = premium;
+      _enrollments = enrollments;
+      _purchases = purchases;
+      _loading = false;
+    });
+  }
+
+  List<Course> get _filteredCourses {
+    final q = _searchController.text.toLowerCase();
+    if (q.isEmpty) return _courses;
+    return _courses.where((c) =>
+      c.title.toLowerCase().contains(q) ||
+      c.description.toLowerCase().contains(q) ||
+      (c.category ?? '').toLowerCase().contains(q)).toList();
+  }
+
+  List<PaidFormation> get _filteredPremium {
+    final q = _searchController.text.toLowerCase();
+    if (q.isEmpty) return _premium;
+    return _premium.where((f) =>
+      f.title.toLowerCase().contains(q) ||
+      f.description.toLowerCase().contains(q) ||
+      (f.pdfSummary ?? '').toLowerCase().contains(q)).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final filteredCourses = _filteredCourses;
+    final filteredPremium = _filteredPremium;
+    final total = filteredCourses.length + filteredPremium.length;
     return SafeArea(
       child: Column(
         children: [
-          // Header
           Container(
             color: AppColors.white,
             padding: const EdgeInsets.all(16),
@@ -59,12 +117,17 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
                         ],
                       ),
                     ),
+                    IconButton(
+                      tooltip: _showHistory ? 'Voir les formations' : 'Mon historique',
+                      onPressed: () => setState(() => _showHistory = !_showHistory),
+                      icon: Icon(_showHistory ? Icons.school_outlined : Icons.history, color: AppColors.primaryDark),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 TextField(
                   controller: _searchController,
-                  onChanged: (val) => setState(() {}),
+                  onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: l10n.searchTraining,
                     prefixIcon: const Icon(Icons.search),
@@ -74,14 +137,12 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
                     ),
                     filled: true,
                     fillColor: AppColors.grayLightest,
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),
                 ),
               ],
             ),
           ),
-          // Stats Banner
           Container(
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(20),
@@ -96,21 +157,9 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _StatItem(
-                  icon: Icons.school,
-                  value: '${_courseCount}',
-                  label: l10n.statsBannerSessions,
-                ),
-                _StatItem(
-                  icon: Icons.people,
-                  value: '500+',
-                  label: l10n.statsBannerRegistered,
-                ),
-                _StatItem(
-                  icon: Icons.verified,
-                  value: '100%',
-                  label: l10n.statsBannerCertified,
-                ),
+                _StatItem(icon: Icons.school, value: '${_courses.length + _premium.length}', label: l10n.statsBannerSessions),
+                _StatItem(icon: Icons.history, value: '${_enrollments.length + _purchases.length}', label: 'Mon historique'),
+                _StatItem(icon: Icons.verified, value: '100%', label: l10n.statsBannerCertified),
               ],
             ),
           ),
@@ -122,13 +171,13 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
                 color: AppColors.success.withAlpha(18),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Row(
-                children: const [
+              child: const Row(
+                children: [
                   Icon(Icons.workspace_premium, color: AppColors.success, size: 20),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Certificat offert à la fin de chaque formation suivie.',
+                      'Certificat offert à la fin de chaque formation suivie (logo + signature numérique).',
                       style: TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w500),
                     ),
                   ),
@@ -142,11 +191,14 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(l10n.programsAvailable, style: AppTextStyles.h3),
-                Text(
-                  '${_filtered.length + _premiumFiltered.length}',
-                  style: AppTextStyles.h3.copyWith(color: AppColors.accentOrange),
-                ),
+                Text(_showHistory ? 'Mon historique d’apprentissage' : l10n.programsAvailable, style: AppTextStyles.h3),
+                if (_showHistory)
+                  TextButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute<dynamic>(builder: (_) => const CertificatesScreen())),
+                    child: Text(l10n.myCertificates),
+                  )
+                else
+                  Text('$total', style: AppTextStyles.h3.copyWith(color: AppColors.accentOrange)),
               ],
             ),
           ),
@@ -154,90 +206,48 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : (_filtered.isEmpty && _premiumFiltered.isEmpty)
-                ? Center(child: Text(l10n.noResults))
                 : RefreshIndicator(
-                    onRefresh: _loadCourses,
-                    child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 20),
-                      itemCount: _filtered.length +
-                          _premiumFiltered.length +
-                          (_premiumFiltered.isEmpty ? 0 : 1),
-                      itemBuilder: (context, index) {
-                        if (_premiumFiltered.isNotEmpty) {
-                          if (index == 0) {
-                            return Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                    onRefresh: _load,
+                    child: _showHistory
+                        ? _buildHistory(context)
+                        : (total == 0
+                            ? ListView(children: [const SizedBox(height: 80), Center(child: Text(l10n.noResults))])
+                            : ListView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.only(bottom: 20),
                                 children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.workspace_premium,
-                                        color: AppColors.accentOrange,
+                                  if (filteredPremium.isNotEmpty) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.workspace_premium, color: AppColors.accentOrange),
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text(l10n.premiumFormations, style: AppTextStyles.h3)),
+                                        ],
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          l10n.premiumFormations,
-                                          style: AppTextStyles.h3,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    l10n.premiumFormationsSubtitle,
-                                    style: AppTextStyles.caption,
-                                  ),
-                                ],
-                              ),
-                            );
-                          }
-                          final premiumIndex = index - 1;
-                          if (premiumIndex < _premiumFiltered.length) {
-                            final formation = _premiumFiltered[premiumIndex];
-                            return _PremiumFormationCard(
-                              formation: formation,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute<dynamic>(
-                                    builder: (context) =>
-                                        PaidFormationDetailScreen(
-                                      formation: formation,
                                     ),
-                                  ),
-                                );
-                              },
-                            );
-                          }
-                        }
-
-                        final courseIndex = index -
-                            (_premiumFiltered.isEmpty
-                                ? 0
-                                : _premiumFiltered.length + 1);
-                        if (courseIndex < 0 || courseIndex >= _filtered.length) {
-                          return const SizedBox.shrink();
-                        }
-                        final course = _filtered[courseIndex];
-                        return CourseCard(
-                          course: course,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute<dynamic>(
-                                builder: (context) =>
-                                    CourseDetailScreen(course: course),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
+                                    ...filteredPremium.map((formation) => _PremiumFormationCard(
+                                      formation: formation,
+                                      onTap: () => Navigator.push(context, MaterialPageRoute<dynamic>(
+                                        builder: (_) => PaidFormationDetailScreen(formation: formation),
+                                      )).then((_) => _load()),
+                                    )),
+                                  ],
+                                  if (filteredCourses.isNotEmpty) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                                      child: Text('Formations gratuites', style: AppTextStyles.h3),
+                                    ),
+                                    ...filteredCourses.map((course) => CourseCard(
+                                      course: course,
+                                      onTap: () => Navigator.push(context, MaterialPageRoute<dynamic>(
+                                        builder: (_) => CourseDetailScreen(course: course),
+                                      )).then((_) => _load()),
+                                    )),
+                                  ],
+                                ],
+                              )),
                   ),
           ),
         ],
@@ -245,44 +255,81 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
     );
   }
 
-  List<Course> _filtered = [];
-  List<PaidFormation> _premiumFiltered = [];
-  bool _loading = true;
-
-  Future<void> _loadCourses() async {
-    setState(() => _loading = true);
-    try {
-      var premium = <PaidFormation>[];
-      try {
-        premium = await ApiService().getPaidFormations();
-      } catch (_) {}
-      if (!mounted) return;
-      final query = _searchController.text.toLowerCase();
-      final premiumFiltered = query.isEmpty
-          ? premium
-          : premium
-              .where((f) =>
-                  f.title.toLowerCase().contains(query) ||
-                  f.description.toLowerCase().contains(query) ||
-                  (f.pdfSummary ?? '').toLowerCase().contains(query))
-              .toList();
-      setState(() {
-        _filtered = [];
-        _premiumFiltered = premiumFiltered;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
+  Widget _buildHistory(BuildContext context) {
+    if (_enrollments.isEmpty && _purchases.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          const SizedBox(height: 60),
+          const Icon(Icons.history, size: 56, color: AppColors.grayMedium),
+          const SizedBox(height: 12),
+          Center(child: Text('Aucun historique pour le moment.', style: AppTextStyles.caption)),
+          const SizedBox(height: 6),
+          Center(child: Text('Inscrivez-vous à une formation pour commencer.', style: AppTextStyles.small)),
+        ],
+      );
     }
-  }
-
-  int get _courseCount => _premiumFiltered.length;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadCourses();
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      children: [
+        if (_enrollments.isNotEmpty) ...[
+          Text('Mes inscriptions (cours)', style: AppTextStyles.bodyBold),
+          const SizedBox(height: 8),
+          ..._enrollments.map((e) {
+            final done = e.status == 'completed';
+            final progress = e.lessonsCount > 0 ? '${e.completedLessons}/${e.lessonsCount} leçons' : 'En cours';
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: (done ? AppColors.success : AppColors.primaryLight).withAlpha(30),
+                  child: Icon(done ? Icons.verified : Icons.play_circle_outline, color: done ? AppColors.success : AppColors.primaryDark),
+                ),
+                title: Text(e.courseTitle ?? 'Formation', style: AppTextStyles.bodyBold),
+                subtitle: Text(done ? 'Terminé · Certificat disponible' : 'En cours · $progress', style: AppTextStyles.caption),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute<dynamic>(
+                  builder: (_) => CourseDetailScreen(course: Course(
+                    id: e.courseId, title: e.courseTitle ?? 'Formation', description: e.courseDescription ?? '',
+                    category: e.courseCategory, icon: e.courseIcon ?? '📚', lessonsCount: e.lessonsCount,
+                  )),
+                )).then((_) => _load()),
+              ),
+            );
+          }),
+          const SizedBox(height: 12),
+        ],
+        if (_purchases.isNotEmpty) ...[
+          Text('Mes formations premium achetées', style: AppTextStyles.bodyBold),
+          const SizedBox(height: 8),
+          ..._purchases.map((p) {
+            final ok = p.status.name == 'completed' || p.status.toString().contains('completed');
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: AppColors.accentOrange.withAlpha(30),
+                  child: Icon(ok ? Icons.lock_open : Icons.hourglass_bottom, color: AppColors.accentOrange),
+                ),
+                title: Text(p.formationTitle, style: AppTextStyles.bodyBold),
+                subtitle: Text('${p.accessType.toUpperCase()} · ${p.formattedAmount} · ${ok ? "Payé" : "En attente"}', style: AppTextStyles.caption),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  try {
+                    final f = await ApiService().getPaidFormationDetail(p.formationId);
+                    if (!context.mounted) return;
+                    Navigator.push(context, MaterialPageRoute<dynamic>(
+                      builder: (_) => PaidFormationDetailScreen(formation: f),
+                    )).then((_) => _load());
+                  } catch (_) {}
+                },
+              ),
+            );
+          }),
+        ],
+      ],
+    );
   }
 }
 
@@ -290,9 +337,7 @@ class _StatItem extends StatelessWidget {
   final IconData icon;
   final String value;
   final String label;
-
   const _StatItem({required this.icon, required this.value, required this.label});
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -309,131 +354,61 @@ class _StatItem extends StatelessWidget {
 class _PremiumFormationCard extends StatelessWidget {
   final PaidFormation formation;
   final VoidCallback onTap;
-
-  const _PremiumFormationCard({
-    required this.formation,
-    required this.onTap,
-  });
+  const _PremiumFormationCard({required this.formation, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final isPdf = formation.isPdf;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final hasAccess = formation.hasAccess;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.accentOrange.withAlpha(70)),
+          boxShadow: [BoxShadow(color: Colors.black.withAlpha(12), blurRadius: 8, offset: const Offset(0, 3))],
+        ),
+        child: Row(
           children: [
-            if (formation.coverImageUrl != null &&
-                formation.coverImageUrl!.isNotEmpty)
-              CachedNetworkImage(
-                imageUrl: ApiService().absoluteUrl(formation.coverImageUrl!),
-                height: 140,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                placeholder: (context, url) => Container(
-                  height: 140,
-                  color: AppColors.grayLight,
-                  child: const Center(child: CircularProgressIndicator()),
-                ),
-                errorWidget: (context, url, error) => Container(
-                  height: 140,
-                  color: AppColors.grayLight,
-                  child: const Icon(Icons.broken_image, size: 40),
-                ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 72, height: 72, color: AppColors.cream,
+                child: formation.coverImageUrl != null && formation.coverImageUrl!.isNotEmpty
+                    ? CachedNetworkImage(imageUrl: ApiService().absoluteUrl(formation.coverImageUrl!), fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => Icon(formation.isPdf ? Icons.picture_as_pdf : Icons.play_circle_fill, color: AppColors.primaryDark, size: 34))
+                    : Icon(formation.isPdf ? Icons.picture_as_pdf : Icons.play_circle_fill, color: AppColors.primaryDark, size: 34),
               ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (isPdf
-                                  ? AppColors.accentOrange
-                                  : AppColors.info)
-                              .withAlpha(26),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isPdf
-                                  ? Icons.picture_as_pdf
-                                  : Icons.play_circle,
-                              size: 14,
-                              color: isPdf
-                                  ? AppColors.accentOrange
-                                  : AppColors.info,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              isPdf ? l10n.pdfFormat : l10n.videoFormat,
-                              style: AppTextStyles.small.copyWith(
-                                color: isPdf
-                                    ? AppColors.accentOrange
-                                    : AppColors.info,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Spacer(),
-                      if (formation.hasAccess)
-                        const Icon(
-                          Icons.verified,
-                          color: AppColors.success,
-                          size: 18,
-                        ),
-                    ],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(formation.title, style: AppTextStyles.bodyBold, maxLines: 2, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Text(
+                  formation.isPdf ? 'PDF premium · résumé offert' : 'Vidéo premium · ${formation.videosCount} vidéo(s) · 1 gratuite',
+                  style: AppTextStyles.small.copyWith(color: AppColors.grayMedium),
+                ),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: (hasAccess ? AppColors.success : AppColors.accentOrange).withAlpha(25),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      hasAccess ? 'Accès débloqué' : (formation.formattedPrice ?? ''),
+                      style: AppTextStyles.small.copyWith(
+                        color: hasAccess ? AppColors.success : AppColors.accentOrange, fontWeight: FontWeight.w700),
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    formation.title,
-                    style: AppTextStyles.bodyBold,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    formation.description,
-                    style: AppTextStyles.caption,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        formation.formattedPrice ?? '',
-                        style: AppTextStyles.bodyBold.copyWith(
-                          color: AppColors.success,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        isPdf
-                            ? l10n.freePreview
-                            : '${formation.videosCount} ${l10n.videos.toLowerCase()}',
-                        style: AppTextStyles.small.copyWith(
-                          color: AppColors.primaryMedium,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                  const Spacer(),
+                  Icon(hasAccess ? Icons.lock_open : Icons.lock, size: 18, color: hasAccess ? AppColors.success : AppColors.grayMedium),
+                ]),
+              ]),
             ),
           ],
         ),

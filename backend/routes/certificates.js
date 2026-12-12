@@ -45,6 +45,7 @@ router.get('/:id/pdf', authenticateToken, async (req, res) => {
       queries.getCourseById(certificate.course_id),
     ]);
     if (!user || !course) return res.status(404).json({ error: 'Certificate data not found' });
+    const publisher = course.created_by ? await queries.getUserById(course.created_by) : null;
 
     const issuedAt = new Date(certificate.issued_at).toLocaleDateString('fr-FR', {
       day: 'numeric', month: 'long', year: 'numeric',
@@ -55,6 +56,8 @@ router.get('/:id/pdf', authenticateToken, async (req, res) => {
       courseTitle: course.title,
       certificateNumber: certificate.certificate_number,
       issuedAt,
+      publisherName: publisher?.name || (publisher?.is_admin ? 'Administrateur' : ''),
+      publisherRole: publisher?.is_admin ? 'Administrateur' : 'Formateur',
     });
 
     res.setHeader('Content-Type', 'application/pdf');

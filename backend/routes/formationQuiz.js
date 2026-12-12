@@ -365,12 +365,19 @@ router.get('/:formationId/certificate/pdf', authenticateToken, async (req, res) 
     const cert = await get('SELECT * FROM formation_certificates WHERE user_id = ? AND formation_id = ?', [req.user.id, formation.id]);
     if (!cert && !req.user.isAdmin) return res.status(404).json({ error: 'Certificate not found' });
     const user = await queries.getUserById(req.user.id);
+    const publisher = formation.created_by ? await queries.getUserById(formation.created_by) : null;
     const issuedAt = new Date((cert && cert.issued_at) || Date.now()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const signerName = (formation.certificate_signer_name && String(formation.certificate_signer_name).trim())
+      || publisher?.name
+      || (publisher?.is_admin ? 'Administrateur' : '')
+      || 'Administrateur';
     const pdf = await generateCertificatePdf({
       userName: user?.name || 'Apprenant',
       courseTitle: formation.title,
       certificateNumber: (cert && cert.certificate_number) || 'PREVIEW',
       issuedAt,
+      publisherName: signerName,
+      publisherRole: publisher?.is_admin ? 'Administrateur' : 'Formateur',
     });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="certificat-formation-${formation.id}.pdf"`);

@@ -4,17 +4,11 @@
 
 const OPENAI_KEY = process.env.OPENAI_API_KEY;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
+const GROQ_KEY = process.env.GROQ_API_KEY;
 
-const SYSTEM_PROMPT = `Tu es Agro IA, l'assistant agricole de l'application BURKINDI AGRO MAP (Burkina Faso).
-Objectif: aider les agriculteurs avec des conseils pratiques, sûrs et adaptés au contexte burkinabè.
-Règles:
-- Réponds en français simple, clair, structuré (étapes courtes, listes).
-- Adapte les conseils au climat soudano-sahélien (saisons: hivernage mai-oct, saison sèche nov-avr), aux cultures locales (maïs, sorgho, mil, riz, coton, niébé, arachide, sésame, tomate, oignon, chou).
-- Donne des doses/produits à titre indicatif et recommande de confirmer avec un technicien agricole local/ICRA.
-- Pour les maladies/ravageurs: demande la culture, le stade, les symptômes, une photo si possible; propose d'abord la prévention et les méthodes douces (neem, hygiene, rotation), puis les traitements chimiques avec prudence.
-- Si la question est hors agriculture, réponds brièvement et ramène vers l'agriculture.
-- Ne fabrique pas de prix du marché ni de prévisions météo exactes; oriente vers les annonces du marché/carte de l'app.
-- Sois concret: quand, comment, combien (ordre de grandeur), quoi surveiller.`;
+const SYSTEM_PROMPT = `Tu es Agro IA (BURKINDI AGRO MAP, Burkina Faso). Conseils agricoles pratiques, sûrs, adaptés au contexte burkinabè.
+Règles: français simple; réponses courtes et structurées (puces/étapes). Climat soudano-sahélien (hivernage mai-oct, saison sèche nov-avr). Cultures: maïs, sorgho, mil, riz, coton, niébé, arachide, sésame, tomate, oignon, chou.
+Doses/produits = indicatifs, confirmer avec technicien local/ICRA. Maladies/ravageurs: demander culture+symptômes+photo; privilégier prévention/méthodes douces, chimie avec prudence. Hors agriculture: répondre bref et recentrer. Pas de prix/météo inventés. Sois concret (quand, comment, quoi surveiller).`;
 
 function lastUserMessage(messages) {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -56,23 +50,31 @@ async function chatOpenAI(messages) {
 }
 
 async function chatGemini(messages) {
-  const model = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const contents = buildContext(messages).map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
   }));
-  const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 800 },
-      }),
-    },
-  );
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  let resp;
+  try {
+    resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents,
+          generationConfig: { temperature: 0.4, maxOutputTokens: 350 },
+        }),
+        signal: controller.signal,
+      },
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!resp.ok) {
     const err = await resp.text();
     throw new Error(`Gemini ${resp.status}: ${err.slice(0, 200)}`);
@@ -81,6 +83,31 @@ async function chatGemini(messages) {
   const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('\n').trim();
   if (!reply) throw new Error('Réponse Gemini vide');
   return { reply, mode: 'gemini' };
+}
+
+async function chatGroq(messages) {
+  const body = {
+    model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...buildContext(messages)],
+    temperature: 0.4,
+    max_tokens: 800,
+  };
+  const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${GROQ_KEY}`,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) {
+    const err = await resp.text();
+    throw new Error(`Groq ${resp.status}: ${err.slice(0, 200)}`);
+  }
+  const data = await resp.json();
+  const reply = data?.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error('Réponse Groq vide');
+  return { reply, mode: 'groq' };
 }
 
 function demoReply(messages) {
@@ -283,6 +310,9 @@ function demoReply(messages) {
 }
 
 async function chat(messages) {
+  if (GROQ_KEY) {
+    try { return await chatGroq(messages); } catch (e) { console.error('Groq chat failed:', e.message); }
+  }
   if (OPENAI_KEY) {
     try { return await chatOpenAI(messages); } catch (e) { console.error('OpenAI chat failed:', e.message); }
   }
@@ -297,6 +327,42 @@ async function analyzeImage(base64Image, mimeType = 'image/jpeg') {
     "Analyse cette photo de plante (contexte Burkina Faso). Réponds en JSON strict avec les clés: " +
     'diagnosis (string, diagnostic probable + prudence), recommendations (array de 3-5 conseils courts et actionnables). ' +
     "Si l'image n'est pas une plante, indique-le dans diagnosis.";
+
+  if (GROQ_KEY && process.env.GROQ_VISION_MODEL) {
+    try {
+      const body = {
+        model: process.env.GROQ_VISION_MODEL,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } },
+            ],
+          },
+        ],
+        temperature: 0.2,
+        max_tokens: 600,
+      };
+      const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_KEY}` },
+        body: JSON.stringify(body),
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+      const data = await resp.json();
+      const text = data?.choices?.[0]?.message?.content?.trim() || '';
+      try {
+        const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+        return { diagnosis: parsed.diagnosis || text, recommendations: parsed.recommendations || [], mode: 'groq' };
+      } catch {
+        return { diagnosis: text, recommendations: [], mode: 'groq' };
+      }
+    } catch (e) {
+      console.error('Groq vision failed:', e.message);
+    }
+  }
 
   if (OPENAI_KEY) {
     try {
@@ -335,7 +401,7 @@ async function analyzeImage(base64Image, mimeType = 'image/jpeg') {
 
   if (GEMINI_KEY) {
     try {
-      const model = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
+      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,
         {

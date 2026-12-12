@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
 
 import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 
 class MapScreenContent extends StatefulWidget {
@@ -23,12 +24,25 @@ class _MapScreenContentState extends State<MapScreenContent> {
   OpportunityType? _selectedFilterType;
   late final TextEditingController _searchController;
   final MapController _mapController = MapController();
+  LatLng? _userPos;
+  Opportunity? _selected;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: widget.initialSearchQuery);
     _checkLocationPermission();
+  }
+
+  @override
+  void didUpdateWidget(covariant MapScreenContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final q = widget.initialSearchQuery;
+    if (q != null && q != oldWidget.initialSearchQuery) {
+      _searchController.text = q;
+      _selected = null;
+      setState(() {});
+    }
   }
 
   Future<void> _checkLocationPermission() async {
@@ -47,13 +61,72 @@ class _MapScreenContentState extends State<MapScreenContent> {
   Future<void> _locateUser() async {
     try {
       final position = await Geolocator.getCurrentPosition();
-      _mapController.move(LatLng(position.latitude, position.longitude), 13.0);
+      final pos = LatLng(position.latitude, position.longitude);
+      if (!mounted) return;
+      setState(() => _userPos = pos);
+      _mapController.move(pos, 13.0);
     } catch (e) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l10n.locateFailed)),
       );
+    }
+  }
+
+  Future<void> _openItinerary(Opportunity o) async {
+    if (o.latitude == null || o.longitude == null) return;
+
+    // Tente de récupérer la position si elle n'est pas encore connue,
+    // pour que l'itinéraire parte bien de la position de l'utilisateur.
+    LatLng? originPos = _userPos;
+    if (originPos == null) {
+      try {
+        final permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.always ||
+            permission == LocationPermission.whileInUse) {
+          final position = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              timeLimit: Duration(seconds: 5),
+            ),
+          );
+          originPos = LatLng(position.latitude, position.longitude);
+          if (mounted) setState(() => _userPos = originPos);
+        }
+      } catch (_) {
+        // On continue sans origine : Google Maps utilisera la position actuelle.
+      }
+    }
+
+    final origin = originPos != null
+        ? '&origin=${originPos.latitude},${originPos.longitude}'
+        : '';
+    final destination = '${o.latitude},${o.longitude}';
+    final googleUri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1$origin&destination=$destination&travelmode=driving',
+    );
+    final geoUri = Uri.parse('geo:$destination?q=$destination(${Uri.encodeComponent(o.title)})');
+
+    try {
+      var ok = await launchUrl(googleUri, mode: LaunchMode.externalApplication);
+      if (!ok) {
+        ok = await launchUrl(googleUri, mode: LaunchMode.platformDefault);
+      }
+      if (!ok) {
+        ok = await launchUrl(geoUri, mode: LaunchMode.externalApplication);
+      }
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Impossible d'ouvrir l'itinéraire.")),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Impossible d'ouvrir l'itinéraire.")),
+        );
+      }
     }
   }
 
@@ -197,63 +270,61 @@ class _MapScreenContentState extends State<MapScreenContent> {
                               userAgentPackageName: 'com.betsaleel.agromap',
                               tileProvider: CancellableNetworkTileProvider(),
                             ),
+                            if (_userPos != null && _selected?.latitude != null && _selected?.longitude != null)
+                              PolylineLayer(
+                                polylines: [
+                                  Polyline(
+                                    points: [_userPos!, LatLng(_selected!.latitude!, _selected!.longitude!)],
+                                    color: AppColors.accentOrange,
+                                    strokeWidth: 4,
+                                  ),
+                                ],
+                              ),
                             MarkerLayer(
-                              markers: filtered
-                                  .where(
-                                    (o) =>
-                                        o.latitude != null &&
-                                        o.longitude != null,
-                                  )
+                              markers: [
+                                if (_userPos != null)
+                                  Marker(
+                                    point: _userPos!,
+                                    width: 36,
+                                    height: 36,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.blue,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: AppColors.white, width: 3),
+                                        boxShadow: [BoxShadow(color: Colors.black.withAlpha(40), blurRadius: 4)],
+                                      ),
+                                      child: const Icon(Icons.person_pin_circle, color: Colors.white, size: 20),
+                                    ),
+                                  ),
+                                ...filtered
+                                  .where((o) => o.latitude != null && o.longitude != null)
                                   .map((o) {
+                                    final selected = _selected?.id == o.id;
                                     return Marker(
                                       point: LatLng(o.latitude!, o.longitude!),
-                                      width: 40,
-                                      height: 40,
+                                      width: selected ? 48 : 40,
+                                      height: selected ? 48 : 40,
                                       child: GestureDetector(
-                                        onTap: () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute<dynamic>(
-                                              builder: (context) =>
-                                                  DetailScreen(opportunity: o),
-                                            ),
-                                          );
-                                        },
+                                        onTap: () => setState(() => _selected = o),
                                         child: Container(
                                           decoration: BoxDecoration(
-                                            color: AppColors.primaryDark,
+                                            color: selected ? AppColors.accentOrange : AppColors.primaryDark,
                                             shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: AppColors.white,
-                                              width: 2,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withAlpha(
-                                                  50,
-                                                ),
-                                                blurRadius: 4,
-                                              ),
-                                            ],
+                                            border: Border.all(color: AppColors.white, width: 2),
+                                            boxShadow: [BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 4)],
                                           ),
-                                          child: Center(
-                                            child: Text(
-                                              o.icon,
-                                              style: const TextStyle(
-                                                fontSize: 20,
-                                              ),
-                                            ),
-                                          ),
+                                          child: Center(child: Text(o.icon, style: TextStyle(fontSize: selected ? 22 : 20))),
                                         ),
                                       ),
                                     );
-                                  })
-                                  .toList(),
+                                  }),
+                              ],
                             ),
                           ],
                         ),
                         Positioned(
-                          bottom: 16,
+                          bottom: _selected != null ? 170 : 16,
                           right: 16,
                           child: FloatingActionButton.small(
                             heroTag: 'locate_me',
@@ -265,6 +336,67 @@ class _MapScreenContentState extends State<MapScreenContent> {
                             ),
                           ),
                         ),
+                        if (_selected != null)
+                          Positioned(
+                            left: 12,
+                            right: 12,
+                            bottom: 16,
+                            child: Material(
+                              elevation: 6,
+                              borderRadius: BorderRadius.circular(14),
+                              color: AppColors.white,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(_selected!.icon, style: const TextStyle(fontSize: 24)),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                            Text(_selected!.title, style: AppTextStyles.bodyBold, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                            Text(_selected!.location, style: AppTextStyles.small.copyWith(color: AppColors.grayMedium), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          ]),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.close),
+                                          onPressed: () => setState(() => _selected = null),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: (_selected!.latitude != null && _selected!.longitude != null)
+                                                ? () => _openItinerary(_selected!)
+                                                : null,
+                                            icon: const Icon(Icons.directions_outlined),
+                                            label: const Text('Itinéraire'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: ElevatedButton.icon(
+                                            onPressed: () => Navigator.push(
+                                              context,
+                                              MaterialPageRoute<dynamic>(builder: (_) => DetailScreen(opportunity: _selected!)),
+                                            ),
+                                            icon: const Icon(Icons.visibility_outlined),
+                                            label: const Text('Détails'),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
               ),

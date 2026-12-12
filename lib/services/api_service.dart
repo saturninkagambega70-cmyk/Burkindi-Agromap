@@ -1136,11 +1136,13 @@ class ApiService extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> aiChat(List<Map<String, String>> messages) async {
-    final res = await http.post(
-      Uri.parse('$_baseUrl/ai/chat'),
-      headers: _headers,
-      body: jsonEncode({'messages': messages}),
-    );
+    final res = await http
+        .post(
+          Uri.parse('$_baseUrl/ai/chat'),
+          headers: _headers,
+          body: jsonEncode({'messages': messages}),
+        )
+        .timeout(const Duration(seconds: 25));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return jsonDecode(res.body) as Map<String, dynamic>;
     }

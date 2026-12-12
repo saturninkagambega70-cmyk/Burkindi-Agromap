@@ -25,6 +25,16 @@ class _EquipmentScreenContentState extends State<EquipmentScreenContent> {
   }
 
   @override
+  void didUpdateWidget(covariant EquipmentScreenContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final q = widget.initialSearchQuery;
+    if (q != null && q != oldWidget.initialSearchQuery) {
+      _searchController.text = q;
+      setState(() {});
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();

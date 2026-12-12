@@ -212,6 +212,7 @@ async function initDB() {
         pdf_url TEXT,
         pdf_price REAL,
         video_price REAL,
+        certificate_signer_name TEXT,
         created_by TEXT REFERENCES users(id),
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -335,6 +336,7 @@ async function initDB() {
   await ensureColumn('opportunities', 'image_urls', 'TEXT');
   await ensureColumn('payments', 'quantity', 'INTEGER NOT NULL DEFAULT 1');
   await ensureColumn('payments', 'stock_decremented', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn('paid_formations', 'certificate_signer_name', 'TEXT');
 
   // The first schema used CHECK(type IN (..., 'ferme', ...)) and later added
   // NGO projects. SQLite cannot alter a CHECK constraint or drop a column
@@ -570,19 +572,19 @@ const queries = {
   ),
   createPaidFormation: (f) => run(
     `INSERT INTO paid_formations
-       (id, title, description, cover_image_url, format, pdf_summary, pdf_url, pdf_price, video_price, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, title, description, cover_image_url, format, pdf_summary, pdf_url, pdf_price, video_price, certificate_signer_name, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [f.id, f.title, f.description, f.cover_image_url || null, f.format,
      f.pdf_summary || null, f.pdf_url || null, f.pdf_price || null,
-     f.video_price || null, f.created_by || null]
+     f.video_price || null, f.certificate_signer_name || null, f.created_by || null]
   ),
   updatePaidFormation: (f, id) => run(
     `UPDATE paid_formations SET title = ?, description = ?, cover_image_url = ?, format = ?,
-       pdf_summary = ?, pdf_url = ?, pdf_price = ?, video_price = ?, updated_at = CURRENT_TIMESTAMP
+       pdf_summary = ?, pdf_url = ?, pdf_price = ?, video_price = ?, certificate_signer_name = ?, updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`,
     [f.title, f.description, f.cover_image_url || null, f.format,
      f.pdf_summary || null, f.pdf_url || null, f.pdf_price || null,
-     f.video_price || null, id]
+     f.video_price || null, f.certificate_signer_name || null, id]
   ),
   deletePaidFormation: (id) => run('DELETE FROM paid_formations WHERE id = ?', [id]),
 

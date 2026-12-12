@@ -29,6 +29,26 @@ class _DetailScreenState extends State<DetailScreen> {
     _loadBookmarkStatus();
   }
 
+  Future<void> _openItinerary(double lat, double lng) async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
+    );
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible d\'ouvrir l\'itinéraire.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible d\'ouvrir l\'itinéraire.')),
+        );
+      }
+    }
+  }
+
   Future<void> _openGoogleForm(String url) async {
     final uri = Uri.parse(url);
     try {
@@ -264,6 +284,18 @@ class _DetailScreenState extends State<DetailScreen> {
                       label: l10n.location,
                       value: opp.location,
                     ),
+                    if (opp.latitude != null && opp.longitude != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openItinerary(opp.latitude!, opp.longitude!),
+                            icon: const Icon(Icons.directions_outlined),
+                            label: const Text('Itinéraire'),
+                          ),
+                        ),
+                      ),
                     if (opp.isPayable)
                       _InfoRow(
                         icon: Icons.payments,

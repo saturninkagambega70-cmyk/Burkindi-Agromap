@@ -32,6 +32,7 @@ class _PaidFormationFormScreenState extends State<PaidFormationFormScreen> {
   late TextEditingController _pdfUrlController;
   late TextEditingController _pdfPriceController;
   late TextEditingController _videoPriceController;
+  late TextEditingController _certificateSignerController;
 
   FormationFormat _format = FormationFormat.pdf;
   bool _saving = false;
@@ -58,6 +59,9 @@ class _PaidFormationFormScreenState extends State<PaidFormationFormScreen> {
     _videoPriceController = TextEditingController(
       text: formation?.videoPrice?.toStringAsFixed(0) ?? '',
     );
+    _certificateSignerController = TextEditingController(
+      text: formation?.certificateSignerName ?? '',
+    );
     if (formation != null) {
       _format = formation.format;
     }
@@ -72,6 +76,7 @@ class _PaidFormationFormScreenState extends State<PaidFormationFormScreen> {
     _pdfUrlController.dispose();
     _pdfPriceController.dispose();
     _videoPriceController.dispose();
+    _certificateSignerController.dispose();
     super.dispose();
   }
 
@@ -98,6 +103,9 @@ class _PaidFormationFormScreenState extends State<PaidFormationFormScreen> {
       'coverImageUrl': _coverController.text.trim().isEmpty
           ? null
           : _coverController.text.trim(),
+      'certificateSignerName': _certificateSignerController.text.trim().isEmpty
+          ? null
+          : _certificateSignerController.text.trim(),
     };
     if (_format == FormationFormat.pdf) {
       data['pdfSummary'] = _pdfSummaryController.text.trim();
@@ -235,6 +243,15 @@ class _PaidFormationFormScreenState extends State<PaidFormationFormScreen> {
                 decoration: InputDecoration(labelText: l10n.description),
                 maxLines: 4,
                 validator: (v) => v!.trim().isEmpty ? l10n.required : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _certificateSignerController,
+                decoration: const InputDecoration(
+                  labelText: 'Nom du formateur / signataire (sur le certificat)',
+                  hintText: 'Ex: Dr Ouédraogo, Formateur',
+                  prefixIcon: Icon(Icons.badge_outlined),
+                ),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<FormationFormat>(

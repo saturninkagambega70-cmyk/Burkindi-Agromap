@@ -43,9 +43,38 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Future<void> _initTts() async {
+    await _tts.awaitSpeakCompletion(true);
     await _tts.setLanguage('fr-FR');
-    await _tts.setSpeechRate(0.45);
+    await _tts.setSpeechRate(0.47);
     await _tts.setPitch(1.0);
+    try {
+      final voices = await _tts.getVoices;
+      if (voices is List) {
+        // Préfère une voix française "réseau/haute qualité" si disponible (Google TTS)
+        Map? best;
+        for (final v in voices) {
+          if (v is! Map) continue;
+          final locale = (v['locale'] ?? '').toString().toLowerCase();
+          final name = (v['name'] ?? '').toString().toLowerCase();
+          if (!locale.startsWith('fr')) continue;
+          best ??= v;
+          final isNetwork = name.contains('network') || name.contains('neural') || name.contains('wavenet') || name.contains('enhanced');
+          final isFemale = name.contains('female') || name.contains('fr-fr-x');
+          if (isNetwork || isFemale) {
+            best = v;
+            if (isNetwork) break;
+          }
+        }
+        if (best != null) {
+          await _tts.setVoice({
+            'name': best['name'].toString(),
+            'locale': best['locale'].toString(),
+          });
+        }
+      }
+    } catch (_) {
+      // garde la voix par défaut
+    }
     _tts.setStartHandler(() {
       if (mounted) setState(() => _isSpeaking = true);
     });
@@ -60,8 +89,32 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     });
   }
 
+  String _ttsClean(String text) {
+    var s = text;
+    // enlever markdown / symboles qui gênent la lecture
+    s = s.replaceAll(RegExp(r'```[\\s\\S]*?```'), ' ');
+    s = s.replaceAll(RegExp(r'`([^`]*)`'), r'$1');
+    s = s.replaceAll(RegExp(r'\\*\\*([^*]+)\\*\\*'), r'$1');
+    s = s.replaceAll(RegExp(r'__([^_]+)__'), r'$1');
+    s = s.replaceAll(RegExp(r'[*_#>]+'), ' ');
+    s = s.replaceAll(RegExp(r'\\[(.*?)\\]\\((.*?)\\)'), r'$1');
+    s = s.replaceAll(RegExp(r'https?://\\S+'), ' ');
+    // puces/listes -> pause naturelle
+    s = s.replaceAll(RegExp(r'^\\s*[-•▪◦]\\s*', multiLine: true), '. ');
+    s = s.replaceAll(RegExp(r'^\\s*\\d+[.)]\\s*', multiLine: true), '. ');
+    // emojis / caractères spéciaux fréquents
+    s = s.replaceAll(RegExp(r'[📷🌿✅❌⚠️👉🔊🟢🔴⭐️💡]'), ' ');
+    s = s.replaceAll('&', ' et ');
+    s = s.replaceAll(RegExp(r'\\$+'), ' ');
+    s = s.replaceAll('%', ' pour cent ');
+    s = s.replaceAll('/', ' sur ');
+    s = s.replaceAll(':', ',');
+    s = s.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    return s;
+  }
+
   Future<void> _speak(String text) async {
-    final clean = text.trim();
+    final clean = _ttsClean(text);
     if (clean.isEmpty) return;
     await _tts.stop();
     await _tts.speak(clean);
@@ -267,89 +320,88 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       ),
       body: Column(
         children: [
-          if (_messages.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '🌿 Agro IA — votre assistant agricole',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryDark,
-                        ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Posez une question (culture, irrigation, maladie, engrais…) '
-                    'ou envoyez une photo de plante. Conseils adaptés au Burkina Faso.',
-                    style: TextStyle(color: AppColors.grayDark),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _suggestions
-                        .map(
-                          (s) => ActionChip(
-                            label: Text(s),
-                            onPressed: () => _send(text: s),
-                          ),
-                        )
-                        .toList(),
-                  ),
-
-                ],
-              ),
-            ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: _messages.length,
-              itemBuilder: (_, i) {
-                final m = _messages[i];
-                final isUser = m['role'] == 'user';
-                return Align(
-                  alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.all(10),
-                    constraints: const BoxConstraints(maxWidth: 340),
-                    decoration: BoxDecoration(
-                      color: isUser ? Colors.green[100] : Colors.grey[200],
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+            child: _messages.isEmpty
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (m['image'] != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.file(File(m['image'] as String), height: 140, fit: BoxFit.cover),
-                            ),
-                          ),
-                        SelectableText(m['content']?.toString() ?? ''),
-                        if (!isUser)
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: IconButton(
-                              icon: const Icon(Icons.volume_up, size: 18),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              tooltip: 'Lire la réponse',
-                              onPressed: () =>
-                                  _speak(m['content']?.toString() ?? ''),
-                            ),
-                          ),
+                        Text(
+                          '🌿 Agro IA — votre assistant agricole',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryDark,
+                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Posez une question (culture, irrigation, maladie, engrais…) '
+                          'ou envoyez une photo de plante. Conseils adaptés au Burkina Faso.',
+                          style: TextStyle(color: AppColors.grayDark),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _suggestions
+                              .map(
+                                (s) => ActionChip(
+                                  label: Text(s),
+                                  onPressed: () => _send(text: s),
+                                ),
+                              )
+                              .toList(),
+                        ),
                       ],
                     ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _messages.length,
+                    itemBuilder: (_, i) {
+                      final m = _messages[i];
+                      final isUser = m['role'] == 'user';
+                      return Align(
+                        alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.all(10),
+                          constraints: const BoxConstraints(maxWidth: 340),
+                          decoration: BoxDecoration(
+                            color: isUser ? Colors.green[100] : Colors.grey[200],
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (m['image'] != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.file(File(m['image'] as String), height: 140, fit: BoxFit.cover),
+                                  ),
+                                ),
+                              SelectableText(m['content']?.toString() ?? ''),
+                              if (!isUser)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: IconButton(
+                                    icon: const Icon(Icons.volume_up, size: 18),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    tooltip: 'Lire la réponse',
+                                    onPressed: () =>
+                                        _speak(m['content']?.toString() ?? ''),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
           if (_loading) const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()),
           if (_isListening)

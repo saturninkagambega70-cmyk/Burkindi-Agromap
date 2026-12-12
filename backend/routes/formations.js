@@ -117,6 +117,7 @@ function publicListItem(formation) {
     videosCount:
       formation.videos_count != null ? Number(formation.videos_count) : 0,
     pdfSummary: formation.pdf_summary || null,
+    certificateSignerName: formation.certificate_signer_name || null,
   };
 }
 
@@ -208,6 +209,10 @@ function normalizeFormation(body, existing = {}) {
     }
   }
 
+  const certificateSignerName = String(
+    body.certificateSignerName ?? existing.certificate_signer_name ?? ''
+  ).trim() || null;
+
   return {
     data: {
       title,
@@ -218,6 +223,7 @@ function normalizeFormation(body, existing = {}) {
       pdf_url: pdfUrl || null,
       pdf_price: pdfPrice,
       video_price: videoPrice,
+      certificate_signer_name: certificateSignerName,
     },
   };
 }

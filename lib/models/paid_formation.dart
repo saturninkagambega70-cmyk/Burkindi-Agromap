@@ -36,6 +36,7 @@ class PaidFormation {
   final bool hasPdfAccess;
   final bool hasVideoAccess;
   final String? pdfUrl;
+  final String? certificateSignerName;
   final List<FormationVideo> videos;
   final String? createdAt;
 
@@ -52,6 +53,7 @@ class PaidFormation {
     this.hasPdfAccess = false,
     this.hasVideoAccess = false,
     this.pdfUrl,
+    this.certificateSignerName,
     this.videos = const [],
     this.createdAt,
   });
@@ -96,6 +98,8 @@ class PaidFormation {
       hasPdfAccess: map['hasPdfAccess'] as bool? ?? false,
       hasVideoAccess: map['hasVideoAccess'] as bool? ?? false,
       pdfUrl: map['pdfUrl'] as String? ?? map['pdf_url'] as String?,
+      certificateSignerName: map['certificateSignerName'] as String? ??
+          map['certificate_signer_name'] as String?,
       videos: videos,
       createdAt: map['created_at'] as String? ?? map['createdAt'] as String?,
     );
