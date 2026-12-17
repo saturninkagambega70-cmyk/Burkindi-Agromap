@@ -86,7 +86,7 @@ router.post('/private', authenticateToken, requireAdmin, privateUpload.single('f
   });
 });
 
-router.post('/', authenticateToken, upload.single('file'), (req, res) => {
+router.post('/', authenticateToken, requireAdmin, upload.single('file'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Aucun fichier reçu' });
   }

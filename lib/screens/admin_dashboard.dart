@@ -159,16 +159,27 @@ class _AdminDashboardState extends State<AdminDashboard>
           ),
           TextButton(
             onPressed: () async {
-              await ApiService().deleteOpportunity(id);
-              if (context.mounted) {
-                Navigator.pop(context);
-                _refresh();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Offre supprimée'),
-                    backgroundColor: AppColors.success,
-                  ),
-                );
+              try {
+                await ApiService().deleteOpportunity(id);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  _refresh();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Offre supprimée'),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Erreur: $e'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               }
             },
             child: const Text(
@@ -235,20 +246,29 @@ class _AdminDashboardState extends State<AdminDashboard>
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             ElevatedButton.icon(
-                              onPressed: () {
-                                ApiService().getOpportunities().then((list) {
-                                  final opp = list.firstWhere(
-                                    (o) => o.id == app.opportunityId,
-                                  );
+                              onPressed: () async {
+                                try {
+                                  final list = await ApiService().getOpportunities();
+                                  final opp = list.where((o) => o.id == app.opportunityId).toList();
                                   if (!context.mounted) return;
+                                  if (opp.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Offre introuvable')),
+                                    );
+                                    return;
+                                  }
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute<dynamic>(
-                                      builder: (context) =>
-                                          DetailScreen(opportunity: opp),
+                                      builder: (context) => DetailScreen(opportunity: opp.first),
                                     ),
                                   );
-                                });
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Erreur: $e')),
+                                  );
+                                }
                               },
                               icon: const Icon(Icons.visibility),
                               label: const Text('Voir l\'offre'),
@@ -260,11 +280,18 @@ class _AdminDashboardState extends State<AdminDashboard>
                             const Spacer(),
                             IconButton(
                               onPressed: () async {
-                                await ApiService().updateApplicationStatus(
-                                  app.id,
-                                  ApplicationStatus.approved,
-                                );
-                                _refresh();
+                                try {
+                                  await ApiService().updateApplicationStatus(
+                                    app.id,
+                                    ApplicationStatus.approved,
+                                  );
+                                  _refresh();
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Erreur: $e')),
+                                  );
+                                }
                               },
                               icon: const Icon(
                                 Icons.check_circle,
@@ -276,11 +303,18 @@ class _AdminDashboardState extends State<AdminDashboard>
                             const SizedBox(width: 16),
                             IconButton(
                               onPressed: () async {
-                                await ApiService().updateApplicationStatus(
-                                  app.id,
-                                  ApplicationStatus.rejected,
-                                );
-                                _refresh();
+                                try {
+                                  await ApiService().updateApplicationStatus(
+                                    app.id,
+                                    ApplicationStatus.rejected,
+                                  );
+                                  _refresh();
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Erreur: $e')),
+                                  );
+                                }
                               },
                               icon: const Icon(
                                 Icons.cancel,

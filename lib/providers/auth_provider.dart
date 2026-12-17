@@ -46,6 +46,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> login(String email, String password) async {
+    final previous = state;
     state = state.copyWith(
       user: const AsyncValue.loading(),
       token: const AsyncValue.loading(),
@@ -56,17 +57,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
         user: AsyncValue.data(_api.currentUser),
         token: AsyncValue.data(_api.token),
       );
-    } catch (e, st) {
-      state = AuthState(
-        user: AsyncValue.error(e, st),
-        token: AsyncValue.error(e, st),
-      );
+    } catch (e) {
+      // Conserver l'état précédent pour ne pas casser l'écran de login.
+      state = previous.user.valueOrNull == null
+          ? AuthState.initial()
+          : previous;
       rethrow;
     }
   }
 
   Future<void> signup(String name, String email, String password,
       {String? phone, String? location}) async {
+    final previous = state;
     state = state.copyWith(
       user: const AsyncValue.loading(),
       token: const AsyncValue.loading(),
@@ -77,11 +79,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
         user: AsyncValue.data(_api.currentUser),
         token: AsyncValue.data(_api.token),
       );
-    } catch (e, st) {
-      state = AuthState(
-        user: AsyncValue.error(e, st),
-        token: AsyncValue.error(e, st),
-      );
+    } catch (e) {
+      state = previous.user.valueOrNull == null
+          ? AuthState.initial()
+          : previous;
       rethrow;
     }
   }

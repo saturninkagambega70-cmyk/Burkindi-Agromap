@@ -132,28 +132,33 @@ async function initiatePayment({ method, amount, reference, phone }) {
 /**
  * Verifies a provider webhook. In live mode the payload must be signed with
  * HMAC-SHA256 using PAYMENT_WEBHOOK_SECRET and sent in the X-Payment-Signature
- * header. In demo mode the signature is not required.
+ * header. In demo mode webhooks are disabled unless a webhook secret is
+ * explicitly configured and a valid signature is provided.
  */
 function verifyWebhook(method, payload, signature) {
   const provider = assertMethod(method);
 
-  if (!isDemo()) {
-    if (!webhookSecret) {
-      const error = new Error('PAYMENT_WEBHOOK_SECRET is not configured');
-      error.code = 'PROVIDER_NOT_CONFIGURED';
-      throw error;
-    }
-    const expected = crypto.createHmac('sha256', webhookSecret)
-      .update(JSON.stringify(payload))
-      .digest('hex');
-    const provided = String(signature || '');
-    const valid = provided.length === expected.length
-      && crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-    if (!valid) {
-      const error = new Error('Invalid webhook signature');
-      error.code = 'INVALID_SIGNATURE';
-      throw error;
-    }
+  if (isDemo() && !webhookSecret) {
+    const error = new Error('Webhook disabled in demo mode');
+    error.code = 'INVALID_SIGNATURE';
+    throw error;
+  }
+
+  if (!webhookSecret) {
+    const error = new Error('PAYMENT_WEBHOOK_SECRET is not configured');
+    error.code = 'PROVIDER_NOT_CONFIGURED';
+    throw error;
+  }
+  const expected = crypto.createHmac('sha256', webhookSecret)
+    .update(JSON.stringify(payload))
+    .digest('hex');
+  const provided = String(signature || '');
+  const valid = provided.length === expected.length
+    && crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
+  if (!valid) {
+    const error = new Error('Invalid webhook signature');
+    error.code = 'INVALID_SIGNATURE';
+    throw error;
   }
 
   return {
