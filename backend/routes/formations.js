@@ -543,10 +543,27 @@ router.post('/:id/purchase', authenticateToken, async (req, res) => {
       phone: payerPhone || null,
     });
 
-    const purchase = await queries.getFormationPurchaseById(id);
+    let purchase = await queries.getFormationPurchaseById(id);
+    if (result.status === 'completed') {
+      await queries.updateFormationPurchaseStatus('completed', result.providerReference, id);
+      try {
+        await queries.createNotification({
+          id: crypto.randomUUID(),
+          user_id: purchase.user_id,
+          title: 'Achat formation confirmé',
+          body: `Votre achat "${purchase.formation_title}" (${String(purchase.access_type || '').toUpperCase()}) est confirmé. La formation est maintenant débloquée.`,
+          type: 'formation',
+          data: JSON.stringify({ kind: 'formation_purchase', purchaseId: purchase.id, formationId: purchase.formation_id }),
+        });
+      } catch (e) {
+        console.error('Formation purchase notification error:', e);
+      }
+      purchase = await queries.getFormationPurchaseById(id);
+    }
+
     return res.status(201).json({
       purchase,
-      accessGranted: result.status === 'completed',
+      accessGranted: purchase?.status === 'completed',
       message: result.message,
       demo: result.demo,
     });
@@ -578,6 +595,18 @@ router.post(
         purchase.provider_reference,
         purchase.id,
       );
+      try {
+        await queries.createNotification({
+          id: crypto.randomUUID(),
+          user_id: purchase.user_id,
+          title: 'Achat formation confirmé',
+          body: `Votre achat "${purchase.formation_title}" (${String(purchase.access_type || '').toUpperCase()}) est confirmé. La formation est maintenant débloquée.`,
+          type: 'formation',
+          data: JSON.stringify({ kind: 'formation_purchase', purchaseId: purchase.id, formationId: purchase.formation_id }),
+        });
+      } catch (e) {
+        console.error('Formation purchase notification error:', e);
+      }
       return res.json({
         purchase: await queries.getFormationPurchaseById(purchase.id),
         accessGranted: true,

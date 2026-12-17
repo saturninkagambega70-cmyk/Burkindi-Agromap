@@ -33,6 +33,7 @@ async function finalizeCompletedPayment(paymentId, providerReference) {
   const payment = await queries.getPaymentById(paymentId);
   if (!payment) return null;
 
+  const wasCompleted = payment.status === 'completed' && payment.stock_decremented;
   await queries.updatePaymentStatus('completed', providerReference, paymentId);
   if (!payment.stock_decremented) {
     const claimed = await queries.claimPaymentStock(paymentId);
@@ -43,6 +44,22 @@ async function finalizeCompletedPayment(paymentId, providerReference) {
       );
     }
   }
+
+  if (!wasCompleted) {
+    try {
+      await queries.createNotification({
+        id: crypto.randomUUID(),
+        user_id: payment.user_id,
+        title: 'Paiement confirmé',
+        body: `Votre paiement pour "${payment.opportunity_title}" a été confirmé (${payment.amount} FCFA).`,
+        type: 'info',
+        data: JSON.stringify({ kind: 'payment', paymentId: payment.id, opportunityId: payment.opportunity_id }),
+      });
+    } catch (e) {
+      console.error('Payment notification error:', e);
+    }
+  }
+
   return queries.getPaymentById(paymentId);
 }
 

@@ -70,16 +70,25 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           }
           if (snapshot.hasError) {
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Impossible de charger les certificats'),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => setState(() => _future = ApiService().getMyCertificates()),
-                    child: Text(l10n.retry),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Impossible de charger les certificats', textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${snapshot.error}',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.caption,
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => setState(() => _future = ApiService().getMyCertificates()),
+                      child: Text(l10n.retry),
+                    ),
+                  ],
+                ),
               ),
             );
           }

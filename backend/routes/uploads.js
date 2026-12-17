@@ -49,15 +49,23 @@ const privateStorage = multer.diskStorage({
   },
 });
 
+const imageMimes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const imageExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+
 const upload = multer({
   storage,
   limits: { fileSize: 25 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
+  fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (allowedMimes.has(file.mimetype) && allowedExtensions.has(ext)) {
-      return cb(null, true);
+    const isAllowed = allowedMimes.has(file.mimetype) && allowedExtensions.has(ext);
+    if (!isAllowed) return cb(new Error('Type de fichier non autorisé'));
+    const isImage = imageMimes.has(file.mimetype) && imageExtensions.has(ext);
+    // Les utilisateurs connectés peuvent uploader une image (photo profil).
+    // Les autres types (PDF/vidéo/docs) sont réservés à l'admin.
+    if (!req.user?.isAdmin && !isImage) {
+      return cb(new Error('Seules les images sont autorisées'));
     }
-    cb(new Error('Type de fichier non autorisé'));
+    cb(null, true);
   },
 });
 
@@ -86,7 +94,7 @@ router.post('/private', authenticateToken, requireAdmin, privateUpload.single('f
   });
 });
 
-router.post('/', authenticateToken, requireAdmin, upload.single('file'), (req, res) => {
+router.post('/', authenticateToken, upload.single('file'), (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Aucun fichier reçu' });
   }

@@ -189,13 +189,25 @@ class _TrainingScreenContentState extends State<TrainingScreenContent> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(_showHistory ? 'Mon historique d’apprentissage' : l10n.programsAvailable, style: AppTextStyles.h3),
+                Expanded(
+                  child: Text(
+                    _showHistory ? 'Mon historique d’apprentissage' : l10n.programsAvailable,
+                    style: AppTextStyles.h3,
+                  ),
+                ),
                 if (_showHistory)
-                  TextButton(
-                    onPressed: () => Navigator.push(context, MaterialPageRoute<dynamic>(builder: (_) => const CertificatesScreen())),
-                    child: Text(l10n.myCertificates),
+                  TextButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<dynamic>(builder: (_) => const CertificatesScreen()),
+                    ),
+                    icon: const Icon(Icons.workspace_premium, size: 18),
+                    label: Text(l10n.myCertificates),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                   )
                 else
                   Text('$total', style: AppTextStyles.h3.copyWith(color: AppColors.accentOrange)),
