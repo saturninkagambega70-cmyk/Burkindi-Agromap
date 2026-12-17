@@ -128,8 +128,8 @@ function generateCertificatePdf({
     // Signature numérique (visuelle, personnalisée)
     const sigX = PAGE_WIDTH / 2 - 90;
     const sigY = 440;
-    const signerName = (publisherName && String(publisherName).trim()) || "L'administrateur";
-    const signerRole = (publisherRole && String(publisherRole).trim()) || 'Administrateur';
+    const signerName = (publisherName && String(publisherName).trim()) || 'Burkindi Agro Map';
+    const signerRole = (publisherRole && String(publisherRole).trim()) || 'Burkindi Agro Map';
     drawDigitalSignature(doc, sigX, sigY, signerName);
 
     doc.moveTo(PAGE_WIDTH / 2 - 120, 486).lineTo(PAGE_WIDTH / 2 + 120, 486)

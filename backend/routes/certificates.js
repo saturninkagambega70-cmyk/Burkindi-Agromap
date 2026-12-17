@@ -89,8 +89,8 @@ router.get('/:id/pdf', authenticateToken, async (req, res) => {
         courseTitle: course.title,
         certificateNumber: certificate.certificate_number,
         issuedAt,
-        publisherName: publisher?.name || (publisher?.is_admin ? 'Administrateur' : ''),
-        publisherRole: publisher?.is_admin ? 'Administrateur' : 'Formateur',
+        publisherName: publisher?.name || 'Responsable de formation',
+        publisherRole: 'Responsable de formation',
       });
 
       res.setHeader('Content-Type', 'application/pdf');
@@ -119,15 +119,15 @@ router.get('/:id/pdf', authenticateToken, async (req, res) => {
     });
     const signerName = (formation.certificate_signer_name && String(formation.certificate_signer_name).trim())
       || publisher?.name
-      || (publisher?.is_admin ? 'Administrateur' : '')
-      || 'Administrateur';
+      || 'Responsable de formation'
+      || 'Burkindi Agro Map';
     const pdf = await generateCertificatePdf({
       userName: user.name,
       courseTitle: formation.title,
       certificateNumber: formationCert.certificate_number,
       issuedAt,
       publisherName: signerName,
-      publisherRole: publisher?.is_admin ? 'Administrateur' : 'Formateur',
+      publisherRole: 'Responsable de formation',
     });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="certificat-${formationCert.certificate_number}.pdf"`);

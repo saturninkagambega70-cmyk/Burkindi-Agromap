@@ -369,15 +369,15 @@ router.get('/:formationId/certificate/pdf', authenticateToken, async (req, res) 
     const issuedAt = new Date((cert && cert.issued_at) || Date.now()).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     const signerName = (formation.certificate_signer_name && String(formation.certificate_signer_name).trim())
       || publisher?.name
-      || (publisher?.is_admin ? 'Administrateur' : '')
-      || 'Administrateur';
+      || 'Responsable de formation'
+      || 'Burkindi Agro Map';
     const pdf = await generateCertificatePdf({
       userName: user?.name || 'Apprenant',
       courseTitle: formation.title,
       certificateNumber: (cert && cert.certificate_number) || 'PREVIEW',
       issuedAt,
       publisherName: signerName,
-      publisherRole: publisher?.is_admin ? 'Administrateur' : 'Formateur',
+      publisherRole: 'Responsable de formation',
     });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="certificat-formation-${formation.id}.pdf"`);
