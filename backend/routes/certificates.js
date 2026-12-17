@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { queries } = require('../database/db');
+const { queries, all } = require('../database/db');
 const { authenticateToken } = require('../middleware/auth');
 const { generateCertificatePdf } = require('../services/certificateService');
 
@@ -19,7 +19,7 @@ function serializeCertificate(row) {
 // GET /api/certificates/my
 router.get('/my', authenticateToken, async (req, res) => {
   try {
-    const rows = await queries.all(
+    const rows = await all(
       `SELECT c.*, co.title AS course_title FROM certificates c
        JOIN courses co ON co.id = c.course_id
        WHERE c.user_id = ? ORDER BY c.issued_at DESC`, [req.user.id]
