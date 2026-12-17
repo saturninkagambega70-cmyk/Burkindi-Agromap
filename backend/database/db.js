@@ -1,16 +1,64 @@
-const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const bcrypt = require('bcryptjs');
 
-const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'agromap.db');
-const db = new sqlite3.Database(dbPath);
+const DATABASE_URL = process.env.DATABASE_URL;
+const usePg = !!(DATABASE_URL && (DATABASE_URL.startsWith('postgres://') || DATABASE_URL.startsWith('postgresql://')));
 
-// Enable WAL mode and foreign keys
-db.run('PRAGMA journal_mode = WAL');
-db.run('PRAGMA foreign_keys = ON');
+let db;
+let pgPool;
+
+if (usePg) {
+  const { Pool } = require('pg');
+  pgPool = new Pool({
+    connectionString: DATABASE_URL,
+    ssl: process.env.PG_SSL === 'false' ? false : { rejectUnauthorized: false },
+  });
+} else {
+  const sqlite3 = require('sqlite3').verbose();
+  const dbPath = process.env.DB_PATH || path.join(__dirname, '..', 'agromap.db');
+  db = new sqlite3.Database(dbPath);
+  db.run('PRAGMA journal_mode = WAL');
+  db.run('PRAGMA foreign_keys = ON');
+}
+
+function convertPlaceholders(sql) {
+  let i = 0;
+  return sql.replace(/\?/g, () => `$${++i}`);
+}
+
+function adaptSql(sql) {
+  let s = sql;
+  if (usePg) {
+    s = convertPlaceholders(s);
+    s = s.replace(/INSERT\s+OR\s+IGNORE\s+INTO/gi, 'INSERT INTO');
+    // add ON CONFLICT DO NOTHING for simple INSERT OR IGNORE cases
+    // handled by caller when needed; keep simple here
+    s = s.replace(/\browid\b/gi, 'created_at');
+    s = s.replace(/datetime\('now'\)/gi, 'NOW()');
+  }
+  return s;
+}
+
+function adaptSchema(schema) {
+  if (!usePg) return schema;
+  let s = schema;
+  s = s.replace(/\bDATETIME\b/gi, 'TIMESTAMP');
+  // SQLite accepts INTEGER PRIMARY KEY etc; PG is fine with INTEGER, but IDs are TEXT.
+  return s;
+}
 
 // Promisify helpers
 function run(sql, params = []) {
+  if (usePg) {
+    let s = sql;
+    const isInsertIgnore = /INSERT\s+OR\s+IGNORE\s+INTO/i.test(s);
+    s = s.replace(/INSERT\s+OR\s+IGNORE\s+INTO/gi, 'INSERT INTO');
+    s = convertPlaceholders(s);
+    s = s.replace(/\browid\b/gi, 'created_at');
+    s = s.replace(/datetime\('now'\)/gi, 'NOW()');
+    if (isInsertIgnore && !/ON CONFLICT/i.test(s)) s += ' ON CONFLICT DO NOTHING';
+    return pgPool.query(s, params).then((r) => ({ lastID: null, changes: r.rowCount }));
+  }
   return new Promise((resolve, reject) => {
     db.run(sql, params, function(err) {
       if (err) reject(err);
@@ -20,6 +68,10 @@ function run(sql, params = []) {
 }
 
 function get(sql, params = []) {
+  if (usePg) {
+    const s = adaptSql(sql);
+    return pgPool.query(s, params).then((r) => r.rows[0]);
+  }
   return new Promise((resolve, reject) => {
     db.get(sql, params, (err, row) => {
       if (err) reject(err);
@@ -29,6 +81,10 @@ function get(sql, params = []) {
 }
 
 function all(sql, params = []) {
+  if (usePg) {
+    const s = adaptSql(sql);
+    return pgPool.query(s, params).then((r) => r.rows);
+  }
   return new Promise((resolve, reject) => {
     db.all(sql, params, (err, rows) => {
       if (err) reject(err);
@@ -37,9 +93,23 @@ function all(sql, params = []) {
   });
 }
 
+async function execSchema(schema) {
+  if (usePg) {
+    const s = adaptSchema(schema);
+    await pgPool.query(s);
+    return;
+  }
+  await new Promise((resolve, reject) => {
+    db.exec(schema, (err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+}
+
 // Initialize tables
 async function initDB() {
-  await new Promise((resolve, reject) => {
+  await new Promise(async (resolve, reject) => {
     const schema = `
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY,
@@ -322,10 +392,12 @@ async function initDB() {
       CREATE INDEX IF NOT EXISTS idx_lesson_progress_enrollment ON lesson_progress(enrollment_id);
     `;
 
-    db.exec(schema, (err) => {
-      if (err) reject(err);
-      else resolve();
-    });
+    try {
+      await execSchema(schema);
+      resolve();
+    } catch (err) {
+      reject(err);
+    }
   });
 
   // Add columns introduced after the first release to existing databases.
@@ -347,6 +419,11 @@ async function initDB() {
 }
 
 async function ensureColumn(table, column, definition) {
+  if (usePg) {
+    const def = definition.replace(/DEFAULT\s+'([^']+)'/gi, "DEFAULT '$1'");
+    await run(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${def}`);
+    return;
+  }
   const columns = await all(`PRAGMA table_info(${table})`);
   if (!columns.some((c) => c.name === column)) {
     await run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
@@ -354,6 +431,7 @@ async function ensureColumn(table, column, definition) {
 }
 
 async function migrateLegacyTables() {
+  if (usePg) return; // legacy SQLite-only migration
   const oppRow = await get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'opportunities'");
   const payRow = await get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payments'");
   const rebuildOpp = !!oppRow &&
