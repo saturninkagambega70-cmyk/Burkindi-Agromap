@@ -251,6 +251,8 @@ class Certificate {
   final String certificateNumber;
   final String? issuedAt;
   final String? courseTitle;
+  final String type; // 'course' or 'formation'
+  final String? formationId;
 
   const Certificate({
     required this.id,
@@ -260,7 +262,11 @@ class Certificate {
     required this.certificateNumber,
     required this.issuedAt,
     required this.courseTitle,
+    this.type = 'course',
+    this.formationId,
   });
+
+  bool get isFormation => type == 'formation';
 
   factory Certificate.fromMap(Map<String, dynamic> map) {
     return Certificate(
@@ -271,6 +277,8 @@ class Certificate {
       certificateNumber: map['certificateNumber'] as String? ?? map['certificate_number'] as String? ?? '',
       issuedAt: map['issuedAt'] as String? ?? map['issued_at'] as String?,
       courseTitle: map['courseTitle'] as String? ?? map['course_title'] as String?,
+      type: map['type'] as String? ?? 'course',
+      formationId: map['formationId'] as String? ?? map['formation_id'] as String?,
     );
   }
 }

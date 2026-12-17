@@ -13,6 +13,21 @@ function serializeCertificate(row) {
     certificateNumber: row.certificate_number,
     issuedAt: row.issued_at,
     courseTitle: row.course_title || null,
+    type: 'course',
+  };
+}
+
+function serializeFormationCertificate(row) {
+  return {
+    id: row.id,
+    enrollmentId: null,
+    userId: row.user_id,
+    courseId: row.formation_id,
+    formationId: row.formation_id,
+    certificateNumber: row.certificate_number,
+    issuedAt: row.issued_at,
+    courseTitle: row.formation_title || null,
+    type: 'formation',
   };
 }
 
@@ -24,7 +39,25 @@ router.get('/my', authenticateToken, async (req, res) => {
        JOIN courses co ON co.id = c.course_id
        WHERE c.user_id = ? ORDER BY c.issued_at DESC`, [req.user.id]
     );
-    res.json(rows.map(serializeCertificate));
+
+    let formationRows = [];
+    try {
+      formationRows = await all(
+        `SELECT fc.*, f.title AS formation_title
+         FROM formation_certificates fc
+         JOIN paid_formations f ON f.id = fc.formation_id
+         WHERE fc.user_id = ? ORDER BY fc.issued_at DESC`, [req.user.id]
+      );
+    } catch (_) {
+      // table may not exist on old DB
+    }
+
+    const merged = [
+      ...rows.map(serializeCertificate),
+      ...formationRows.map(serializeFormationCertificate),
+    ].sort((a, b) => new Date(b.issuedAt || 0) - new Date(a.issuedAt || 0));
+
+    res.json(merged);
   } catch (error) {
     console.error('Get certificates error:', error);
     res.status(500).json({ error: 'Internal server error' });

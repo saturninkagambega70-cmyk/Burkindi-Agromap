@@ -29,7 +29,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
 
   Future<void> _download(Certificate cert) async {
     try {
-      final bytes = await ApiService().downloadCertificate(cert.id);
+      final bytes = cert.isFormation
+          ? await ApiService().downloadFormationCertificate(cert.formationId ?? cert.courseId)
+          : await ApiService().downloadCertificate(cert.id);
       if (kIsWeb) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
