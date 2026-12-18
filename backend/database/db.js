@@ -633,7 +633,7 @@ const queries = {
     'UPDATE payments SET stock_decremented = 1 WHERE id = ? AND stock_decremented = 0', [id]
   ),
   decrementOpportunityQuantity: (id, quantity) => run(
-    'UPDATE opportunities SET quantity = MAX(COALESCE(quantity, 0) - ?, 0), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+    `UPDATE opportunities SET quantity = ${usePg ? 'GREATEST' : 'MAX'}(COALESCE(quantity, 0) - ?, 0), updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
     [quantity, id]
   ),
 
