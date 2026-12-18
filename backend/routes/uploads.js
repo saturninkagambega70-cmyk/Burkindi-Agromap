@@ -57,9 +57,10 @@ const upload = multer({
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    const isAllowed = allowedMimes.has(file.mimetype) && allowedExtensions.has(ext);
+    const mime = (file.mimetype || '').toLowerCase();
+    const isImage = imageMimes.has(mime) || imageExtensions.has(ext);
+    const isAllowed = (allowedMimes.has(mime) && allowedExtensions.has(ext)) || isImage;
     if (!isAllowed) return cb(new Error('Type de fichier non autorisé'));
-    const isImage = imageMimes.has(file.mimetype) && imageExtensions.has(ext);
     // Les utilisateurs connectés peuvent uploader une image (photo profil).
     // Les autres types (PDF/vidéo/docs) sont réservés à l'admin.
     if (!req.user?.isAdmin && !isImage) {
